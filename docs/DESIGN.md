@@ -686,3 +686,83 @@ a name, a keeper NPC, wares and a hook.
   call the paid API: AI and speech sit behind interfaces with recorded
   fixtures for tests, and Luke checks the live path with his key.
 
+
+## 11a. Claude dock: a floating assistant on every GM page (Luke, 2026-11-28)
+
+Goal: Claude is one click away while the GM builds, without leaving the
+page. Example: the GM is adding a class, opens the dock and asks for a
+description in the campaign's tone; the draft comes back with **Insert into
+Description**, and Save stays the GM's.
+
+- **Where:** every page of an open campaign in the GM app: the home
+  dashboard, all four tabs, every library form and dialog. Not on the
+  Campaigns home, and never on players' screens: nothing from the dock goes
+  into a player-bound frame (canary).
+- **Look and movement:** a slim **Claude** tab on the right edge. Click it
+  or press **Ctrl+K** (editable in co-DM settings) to open the dock along
+  the right edge, full height, about 380 px wide; docked, the page narrows
+  beside it instead of being covered. Drag its header to float it anywhere
+  as a window over the page; drag it back to the right edge to dock again.
+  Resize from its edges; **Esc** or the tab collapses it. Docked or
+  floating, position and size are remembered on the device, and a saved
+  spot off a smaller screen is pulled back into view. Confirm dialogs open
+  above it.
+- **Separate from the co-DM panel** (Luke, 2026-11-28): the co-DM panel
+  stays where the GM placed it, for live play (listening, quick responses,
+  suggestions); the dock is for prep and editing. They share the API key,
+  the model settings and the spend counter, where the dock has its own
+  line.
+- **What it knows** (Luke: "Within the campaign it should know everything.
+  That way it can keep similar style and tone across creations."):
+  - The page: which page and panel, the record being edited with every
+    field including unsaved changes, and what is selected. A line at the
+    top of the dock says what it is looking at.
+  - The campaign: everything the GM can see: rules settings, classes,
+    races, professions, skills and spells, items, titles, the bestiary and
+    its categories, NPCs, places, regions and factions, quests and
+    encounters, lore notes, story ideas, characters (sheets, levels,
+    skills, inventories), session notes, recaps and the change history.
+  - Never: players' journal entries not marked shareable (Q7: the GM can't
+    read them, so neither can the dock), the API key, audio (never stored).
+    Raw session transcripts are not sent whole; the dock searches them when
+    a question needs them.
+  - **Voice and style:** a campaign note in Library & settings that the
+    dock reads first: tone, naming patterns, things to avoid. It starts
+    empty; the dock can draft one from the campaign's existing content for
+    the GM to edit and save.
+  - **Size and cost:** the campaign context leads every request and is
+    prompt-cached, so follow-up messages reuse it cheaply. When the
+    campaign is too big to send whole, the dock sends a compact index of
+    every record (kind, name, one line) plus the full open record and
+    whatever it looks up by name or searches. Each message's cost shows on
+    the spend counter.
+- **What it can do:**
+  - **Chat:** answers stream in; threads are kept per campaign (New chat,
+    earlier threads listed); it uses the generation model (Sonnet by
+    default), settable for the dock.
+  - **Insert:** a draft that fits a field on the page shows **Insert into
+    <field>** (replace, or append for long text); Undo puts the field back.
+    Nothing is saved until the GM saves.
+  - **Fill this form:** asked to fill in or revise the open form, it
+    proposes several fields at once as a before/after list; the GM can
+    untick fields, and **Apply** puts the rest into the form, still
+    unsaved.
+  - **Create records** (Luke, 2026-11-28): asked for new things ("three
+    bandit NPCs for the river crossing", "a fire-themed caster class"), it
+    drafts them in the content format (`docs/CONTENT-FORMAT.md`) and shows
+    them through the existing preview and approve import, so the rules'
+    checks apply (budgets, rarity ceilings, grades, the 20% cap); a flagged
+    draft can't be created until fixed. **Create** adds them; nothing is
+    created without that click. Kinds: classes, races, professions, skills
+    and spells, items, titles, NPCs, places, bestiary entries, quests,
+    encounters, lore notes, story ideas.
+  - **Never:** edits or deletes a saved record except through the open
+    form (Fill, then the GM's Save), changes a character's XP, levels,
+    stats, pools or inventory, or sends anything to players (shares,
+    handouts and broadcasts stay the GM's buttons).
+- **Without a key** the dock still opens and says what it needs, with a
+  link to co-DM settings. An API or network error shows in the dock and
+  nothing is half-applied.
+- **Tests:** as in §11, the dock sits behind the AI interface with recorded
+  fixtures; runs never call the paid API, and Luke checks the live path
+  with his key.

@@ -1645,3 +1645,58 @@ DESIGN §6, §9a, §11. After MU. MW.4 covers the Evolutions tab (ME.3) too.
   passes; screenshots at 1366×768.
 - [x] **MW.A Acceptance and review.** Full suite green; `fable` review;
   "Preview ready" (LOOP §8.2).
+
+## MX — Claude dock (Luke, 2026-11-28; L31)
+
+DESIGN §11a. After MW.
+
+- [ ] **MX.1 Dock shell.** A right-edge **Claude** tab on every GM page of an
+  open campaign (home, the four tabs, library forms, dialogs); Ctrl+K
+  (editable); docked (the page narrows beside it) or floating (drag the
+  header; drag to the right edge to dock); resizable; Esc collapses;
+  position, size and state saved on the device, pulled back on screen when
+  the window is smaller; keyboard reachable; confirm dialogs above it; the
+  no-key message. Not on the Campaigns home, not in the player bundle.
+  *Accept:* unit tests of the dock layout model (dock, float, snap to the
+  edge, size limits, restoring a saved spot, pulling an off-screen spot
+  back); e2e opening it on the home, each tab and a library form, dragging,
+  docking, reloading keeps it; canary; screenshots at 1366×768 docked and
+  floating.
+- [ ] **MX.2 Page context.** One registry that each page and form reports
+  to (page, panel, record kind and id, every field with unsaved values,
+  selection); the dock's "Looking at: <page> · <record>" line. *Accept:*
+  unit tests of the registry and of the context from the class form with
+  unsaved edits, an NPC, an item, a quest, a bestiary entry and the
+  Evolutions builder; e2e: change an unsaved class field and the fake
+  model's recorded request carries it.
+- [ ] **MX.3 Campaign context.** The GM-visible campaign context (DESIGN
+  §11a list) with private journals excluded by construction; the Voice and
+  style note (Library & settings, with "Draft from the campaign"); prompt
+  caching on the context block; above a size budget, the compact index
+  plus the open record plus lookup and transcript-search tools; each
+  message's cost on the spend counter. *Accept:* unit tests (a private
+  journal entry never appears, and the test fails if it does; a shareable
+  one does; index mode above the budget, with lookup returning the full
+  record; transcript search bounded; the cache marker sits on the context
+  block); fixtures only.
+- [ ] **MX.4 Chat.** Streaming answers; per-campaign threads (New chat,
+  list, rename, delete); the dock's model setting; errors shown with Retry.
+  *Accept:* unit tests of the thread store; e2e with the fake model: ask,
+  watch it stream, start a new chat, restart the app and the threads are
+  still there.
+- [ ] **MX.5 Insert and Fill.** **Insert into <field>** (replace or append,
+  Undo); **Fill this form** (before/after list, untick fields, Apply into
+  the unsaved form, Undo all); never saves. *Accept:* unit tests (matching a
+  draft to the form's fields; undo); e2e: on the class form ask for a
+  description, Insert, Undo, Insert, Save; fill a whole NPC form, untick one
+  field, Apply, Save.
+- [ ] **MX.6 Create records.** Drafts in the content format through the
+  existing preview and approve import with its rule checks; Create on
+  click; the kinds in DESIGN §11a; never edits or deletes saved records,
+  never touches a character's numbers, sends nothing to players. *Accept:*
+  unit tests (each kind passes the importer; a rule-breaking draft is
+  flagged and can't be created until fixed; asking it to change a
+  character's XP is refused with the reason); e2e: "three bandit NPCs",
+  preview, Create, they appear in the library; canary.
+- [ ] **MX.A Milestone acceptance.** Full suite, `fable` review, a "The
+  Claude dock" section in `docs/GM-GUIDE.md`, then push `main` to `release`.
