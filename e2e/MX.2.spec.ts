@@ -105,11 +105,15 @@ test('nothing the dock looks at or sends reaches a player screen (canary)', asyn
   await expect(phone.getByTestId('connection')).toHaveText('Connected');
   await expect(phone.getByTestId('status')).toBeVisible();
 
+  // Review round 2: the demo's forms on hidden tabs (the Evolutions builder
+  // with a ready character) are not what the GM is looking at on Home.
+  await gm.getByTestId('claude-dock-tab').click();
+  await expect(gm.getByTestId('claude-dock-looking')).toHaveText('Looking at: Home');
   const lib = gm.locator('section[aria-labelledby="origin-library"]');
   await openWindow(gm, 'origin-library');
+  await expect(gm.getByTestId('claude-dock-looking')).toHaveText('Looking at: Library & settings');
   await lib.getByLabel('Class name').fill(`${SECRET} class`);
   await lib.getByLabel('Description (GM only for now)').fill(`${SECRET} description`);
-  await gm.getByTestId('claude-dock-tab').click();
   await expect(gm.getByTestId('claude-dock-looking')).toContainText(`Class: ${SECRET} class`);
   await gm.getByTestId('claude-dock-message').fill(`${SECRET} question`);
   await gm.getByRole('button', { name: 'Ask', exact: true }).click();

@@ -19,6 +19,13 @@ import {
 
 const Registry = createContext<ContextRegistry | null>(null);
 
+/**
+ * Whether the window around a form is on the open tab. Context reaches
+ * through the frozen (memo) hidden windows, so a form learns at once that it
+ * was hidden or shown (MX.2 review round 2).
+ */
+export const WindowShown = createContext(true);
+
 export function PageContextProvider({
   registry,
   children,
@@ -37,10 +44,11 @@ export function PageContextProvider({
 export function useReportContext(report: ContextReport): () => void {
   const registry = useContext(Registry);
   const id = useId();
+  const shown = useContext(WindowShown);
   const key = JSON.stringify(report);
   useEffect(() => {
-    registry?.report(id, JSON.parse(key) as ContextReport);
-  }, [registry, id, key]);
+    registry?.report(id, JSON.parse(key) as ContextReport, shown);
+  }, [registry, id, key, shown]);
   useEffect(() => () => registry?.remove(id), [registry, id]);
   return () => registry?.touch(id);
 }

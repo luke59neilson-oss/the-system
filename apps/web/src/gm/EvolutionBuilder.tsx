@@ -101,7 +101,9 @@ export function EvolutionBuilder({
   // MX.2: the Claude dock sees whose evolution and its shape; the release
   // form below reports the options it drafts.
   const touchContext = useReportContext(
-    character === undefined
+    // In steps mode the steps form below reports the record with its cards;
+    // reporting it here too would shadow that form (MX.2 review round 2).
+    character === undefined || (stepsPossible && shape === 'steps')
       ? { panel: 'Evolution builder', record: null }
       : evolutionContext({
           characterId: character.id,
