@@ -4135,6 +4135,11 @@ ol.change-log li.undone .change-text {
   white-space: pre-wrap;
   overflow-wrap: anywhere;
 }
+.claude-dock-cost {
+  margin: 0;
+  font-size: 0.85em;
+  opacity: 0.75;
+}
 .claude-dock-resize {
   position: absolute;
   touch-action: none;

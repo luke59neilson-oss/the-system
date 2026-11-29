@@ -21,6 +21,14 @@ export function spendLine(spend: Spend): string {
   return `This session: ${money(spend.dollars)} · ${spend.calls} call${spend.calls === 1 ? '' : 's'}`;
 }
 
+/**
+ * MX.3 (DESIGN §11a "Each message's cost shows on the spend counter"):
+ * "This answer: $0.004 · Dock: $0.021 · 3 calls" under a dock answer.
+ */
+export function dockCostLine(cost: number, dock: Spend): string {
+  return `This answer: ${money(cost)} · Dock: ${money(dock.dollars)} · ${dock.calls} call${dock.calls === 1 ? '' : 's'}`;
+}
+
 /** Whether the counter should keep rereading: only with a key saved. */
 export function shouldPollSpend(status: { hasKey: boolean } | null): boolean {
   return status?.hasKey === true;
