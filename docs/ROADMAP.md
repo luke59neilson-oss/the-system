@@ -1119,7 +1119,7 @@ by the coordinator. Full reports with probes and file:line: `docs/reviews/2026-1
   a prototype); also `Object.hasOwn` in `apps/server/src/ai/ideas.ts:48`.
   *Accept:* engine test importing `__proto__` then adding an idea; server
   test posting `idea: "constructor"`.
-- [ ] **QF.76 Idea tests that can fail.** Sweep B (Tests, fable), confirmed
+- [x] **QF.76 Idea tests that can fail.** Sweep B (Tests, fable), confirmed
   by mutation: the MW.3 server canary (`apps/server/test/ideas.test.ts`
   ~177) passes with both players joined as an unknown character and checks
   no frame sent after the idea exists; removing `first.used ||` in
