@@ -4108,6 +4108,33 @@ ol.change-log li.undone .change-text {
 .claude-dock-hint {
   font-size: 0.85rem;
 }
+/* MX.2: what the dock is looking at, and the one-question ask form. */
+.claude-dock-looking {
+  margin: 0 0 10px;
+  padding-bottom: 8px;
+  border-bottom: 1px solid var(--border);
+  font-size: 0.85rem;
+  overflow-wrap: anywhere;
+}
+.claude-dock-ask {
+  display: grid;
+  gap: 6px;
+}
+.claude-dock-ask label {
+  display: grid;
+  gap: 4px;
+}
+.claude-dock-ask textarea {
+  width: 100%;
+  resize: vertical;
+}
+.claude-dock-ask button {
+  justify-self: start;
+}
+.claude-dock-answer {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
 .claude-dock-resize {
   position: absolute;
   touch-action: none;

@@ -65,7 +65,12 @@ export function originContext(
   };
   const skillText = (d: OriginDraft) => ({
     ...d,
-    skills: d.skills.filter((s) => s.name.trim() !== '').map((s) => `${s.name} (${s.rarity})`),
+    skills: d.skills
+      .filter((s) => s.name.trim() !== '')
+      .map(
+        (s) =>
+          `${s.name} (${rules.skills.rarities.find((r) => r.id === s.rarity)?.name ?? s.rarity})`,
+      ),
   });
   return {
     panel: KIND_LABEL[kind].many,
