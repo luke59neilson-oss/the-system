@@ -1681,7 +1681,7 @@ DESIGN §11a. After MW.
   back); e2e opening it on the home, each tab and a library form, dragging,
   docking, reloading keeps it; canary; screenshots at 1366×768 docked and
   floating.
-- [ ] **MX.2 Page context.** One registry that each page and form reports
+- [x] **MX.2 Page context.** One registry that each page and form reports
   to (page, panel, record kind and id, every field with unsaved values,
   selection); the dock's "Looking at: <page> · <record>" line. *Accept:*
   unit tests of the registry and of the context from the class form with
