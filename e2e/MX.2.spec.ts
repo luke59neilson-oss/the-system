@@ -86,6 +86,12 @@ test('nothing the dock looks at or sends reaches a player screen (canary)', asyn
   await gm.getByRole('button', { name: 'Create campaign' }).click();
   await gm.getByRole('button', { name: 'Load demo campaign' }).click();
   await expect(gm.getByTestId('demo-badge')).toBeVisible();
+  // The badge comes with the HTTP reply; the demo's state arrives after it on
+  // the socket and replaces the console (a campaign switch keeps nothing), so
+  // wait for it before typing into a form.
+  await expect(
+    gm.getByRole('navigation', { name: 'View as' }).getByRole('button', { name: 'Jake' }),
+  ).toBeVisible();
   const saved = await gm.request.put(`${server.url}/api/gm/ai/key`, {
     headers: { 'x-gm-key': GM_KEY },
     data: { key: 'sk-ant-e2e-mx2-fake-0123456789abcdef' },

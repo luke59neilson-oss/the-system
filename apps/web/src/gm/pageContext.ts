@@ -65,16 +65,17 @@ export function mergeReports(reports: readonly ContextReport[]): PageContext {
   return out;
 }
 
-const unsavedOf = (r: ContextReport): string =>
-  JSON.stringify((r.fields ?? []).filter((f) => f.unsaved).map((f) => [f.label, f.value]));
-
-/** Whether a form's new report reflects the GM's own action. */
-function gmChange(before: ContextReport, after: ContextReport): boolean {
-  return (
-    before.record?.kind !== after.record?.kind ||
-    before.record?.id !== after.record?.id ||
-    unsavedOf(before) !== unsavedOf(after)
-  );
+/**
+ * Whether a form's new report is the GM opening a record in it: another saved
+ * record, or a switch to a new draft. Field values changing do not count:
+ * the GM types with the form focused (which counts through `touch`), and a
+ * value that changes from live state (rules or categories loading, another
+ * device's edit) must not take the dock from the form the GM is in.
+ */
+function opened(before: ContextReport | undefined, after: ContextReport): boolean {
+  if (after.record === undefined || after.record === null) return false;
+  if (!before) return after.record.id !== null;
+  return before.record?.id !== after.record.id || (before.record ?? null) === null;
 }
 
 /**
@@ -82,7 +83,7 @@ function gmChange(before: ContextReport, after: ContextReport): boolean {
  * Reports without a record (the page, a panel) all apply, in the order they
  * were first made. Several forms can share a page (the Library tab holds
  * many), so only the one the GM last worked in counts: a form counts once it
- * is touched (focused, or its report changed), and a new page clears that.
+ * is focused or a record is opened in it, and a new page clears that.
  */
 export class ContextRegistry {
   private readonly reports = new Map<string, { report: ContextReport; touched: number }>();
@@ -94,14 +95,13 @@ export class ContextRegistry {
   report(id: string, report: ContextReport): void {
     const before = this.reports.get(id);
     const isForm = report.record !== undefined;
-    // A form the GM opens (a record, or a new draft) counts at once. Forms that
+    // A form counts once the GM works in it: focus (`touch`), or a record
+    // opened in it (a click in a list moves no focus into the form). A form
+    // that mounts on a new draft does not count until focused; forms that
     // mount with their page are cleared by the page's own report, which React
     // runs after its children's.
-    let touched = before?.touched ?? (isForm && report.record !== null ? ++this.clock : 0);
-    // Only the GM's own work makes a form current: another record opened in
-    // it, or its unsaved values changed. A live update that only re-labels
-    // the form (a renamed character, new rules) does not steal the dock.
-    if (isForm && before && gmChange(before.report, report)) touched = ++this.clock;
+    let touched = before?.touched ?? 0;
+    if (isForm && opened(before?.report, report)) touched = ++this.clock;
     if (!isForm && report.page !== undefined && before?.report.page !== report.page) {
       for (const entry of this.reports.values()) entry.touched = 0;
     }

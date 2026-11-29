@@ -58,13 +58,18 @@ describe('the page-context registry (MX.2)', () => {
     expect(reg.current()).toEqual({ ...EMPTY_CONTEXT, page: 'Library & settings' });
     reg.touch('class');
     expect(reg.current()).toEqual({ page: 'Library & settings', ...ranger });
-    // Typing in the item form (an unsaved value changes) makes it the one.
+    // Values changing in a form the GM is not in (live state loading into a
+    // new draft) do not take the dock (MX.2 review: the bestiary's new-entry
+    // form showed on Home).
     const typed = {
       panel: 'Items',
       record: { kind: 'Item', id: null, name: 'S' },
       fields: [{ key: 'name', label: 'Name', value: 'S', unsaved: true }],
     };
     reg.report('item', typed);
+    expect(reg.current().record?.name).toBe('Ranger');
+    // Typing there means focusing it first, which makes it the one.
+    reg.touch('item');
     expect(reg.current().record).toEqual({ kind: 'Item', id: null, name: 'S' });
     reg.touch('class');
     expect(reg.current().record?.name).toBe('Ranger');
@@ -86,6 +91,26 @@ describe('the page-context registry (MX.2)', () => {
     expect(reg.current().record?.name).toBe('Ranger');
     reg.remove('class');
     expect(reg.current()).toEqual({ ...EMPTY_CONTEXT, page: 'Session' });
+    // A form that mounts on a new draft does not count until focused, even as
+    // live state changes its values; New in it (a saved record to a draft) does.
+    reg.report('beast', {
+      panel: 'Bestiary',
+      record: { kind: 'Bestiary entry', id: null, name: '' },
+    });
+    reg.report('beast', {
+      panel: 'Bestiary',
+      record: { kind: 'NPC', id: null, name: '' },
+      fields: [{ key: 'stats', label: 'Stats', value: 'Strength 5', unsaved: true }],
+    });
+    expect(reg.current()).toEqual({ ...EMPTY_CONTEXT, page: 'Session' });
+    reg.report('beast', { panel: 'Bestiary', record: { kind: 'NPC', id: 'wolf', name: 'Wolf' } });
+    expect(reg.current().record?.name).toBe('Wolf');
+    reg.touch('item');
+    expect(reg.current().record?.kind).toBe('Item');
+    reg.report('beast', { panel: 'Bestiary', record: { kind: 'NPC', id: null, name: '' } });
+    expect(reg.current().record).toEqual({ kind: 'NPC', id: null, name: '' });
+    reg.remove('beast');
+    reg.remove('item');
     // A form the GM opens on the page counts at once; one with no record does not.
     reg.report('quest', { panel: 'Quests', record: { kind: 'Quest', id: 'q1', name: 'Q' } });
     expect(reg.current().record?.name).toBe('Q');
