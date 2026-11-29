@@ -802,3 +802,9 @@ DESIGN/ROADMAP; do not re-apply them.
     match). A category called "Allies" or "Contacts" reads as "Bestiary
     entry". Default: the word match, as built on `wip/MX.2`. Option: a
     "People" tick on each bestiary category.
+
+103. **Is the Voice and style note part of backups and exports? (MX.3, D353)**
+    The note is kept beside the co-DM's files in the campaign folder, so a
+    folder backup carries it, but it is not a campaign record (no change
+    history, not in the content-format export). Default: as built. Option:
+    make it a campaign record with history, exported with the campaign.

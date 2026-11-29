@@ -19,7 +19,31 @@ interface MessagesReply {
   model?: unknown;
   content?: unknown;
   stop_reason?: unknown;
-  usage?: { input_tokens?: unknown; output_tokens?: unknown };
+  usage?: {
+    input_tokens?: unknown;
+    output_tokens?: unknown;
+    cache_creation_input_tokens?: unknown;
+    cache_read_input_tokens?: unknown;
+  };
+}
+
+/** MX.3: the cache counts of a reply's usage, when the API reports them. */
+export function cacheUsage(
+  u:
+    | {
+        cache_creation_input_tokens?: unknown;
+        cache_read_input_tokens?: unknown;
+      }
+    | undefined,
+): { cacheWriteTokens?: number; cacheReadTokens?: number } {
+  const out: { cacheWriteTokens?: number; cacheReadTokens?: number } = {};
+  if (typeof u?.cache_creation_input_tokens === 'number' && u.cache_creation_input_tokens > 0) {
+    out.cacheWriteTokens = u.cache_creation_input_tokens;
+  }
+  if (typeof u?.cache_read_input_tokens === 'number' && u.cache_read_input_tokens > 0) {
+    out.cacheReadTokens = u.cache_read_input_tokens;
+  }
+  return out;
 }
 
 export class AnthropicClient implements AiClient {
@@ -53,7 +77,14 @@ export class AnthropicClient implements AiClient {
         body: JSON.stringify({
           model,
           max_tokens: request.maxTokens,
-          system: request.system,
+          // MX.3: the context block carries the prompt-cache marker.
+          system:
+            request.context === undefined
+              ? request.system
+              : [
+                  { type: 'text', text: request.system },
+                  { type: 'text', text: request.context, cache_control: { type: 'ephemeral' } },
+                ],
           messages: request.messages,
           ...(request.onText ? { stream: true } : {}),
         }),
@@ -96,7 +127,7 @@ export class AnthropicClient implements AiClient {
     return {
       text,
       model: typeof data?.model === 'string' ? data.model : model,
-      usage: { inputTokens: input, outputTokens: output },
+      usage: { inputTokens: input, outputTokens: output, ...cacheUsage(data?.usage) },
       ...(typeof data?.stop_reason === 'string' ? { stopReason: data.stop_reason } : {}),
     };
   }
@@ -121,10 +152,19 @@ export async function readStream(
   let output: number | null = null;
   let stopped = false;
   let stopReason: string | null = null;
+  let cache: { cacheWriteTokens?: number; cacheReadTokens?: number } = {};
   const handle = (data: string) => {
     let event: {
       type?: unknown;
-      message?: { model?: unknown; usage?: { input_tokens?: unknown; output_tokens?: unknown } };
+      message?: {
+        model?: unknown;
+        usage?: {
+          input_tokens?: unknown;
+          output_tokens?: unknown;
+          cache_creation_input_tokens?: unknown;
+          cache_read_input_tokens?: unknown;
+        };
+      };
       delta?: { type?: unknown; text?: unknown; stop_reason?: unknown };
       usage?: { output_tokens?: unknown; input_tokens?: unknown };
       error?: { message?: unknown };
@@ -137,6 +177,7 @@ export async function readStream(
     if (event.type === 'message_start') {
       if (typeof event.message?.model === 'string') model = event.message.model;
       const u = event.message?.usage;
+      cache = cacheUsage(u);
       if (typeof u?.input_tokens === 'number') input = u.input_tokens;
       if (typeof u?.output_tokens === 'number') output = u.output_tokens;
     } else if (event.type === 'content_block_delta') {
@@ -184,6 +225,7 @@ export async function readStream(
             text,
             model,
             usage: {
+              ...cache,
               inputTokens: input,
               outputTokens: Math.max(output ?? 0, Math.ceil(text.length / 4)),
             },
@@ -200,7 +242,7 @@ export async function readStream(
   return {
     text,
     model,
-    usage: { inputTokens: input, outputTokens: output },
+    usage: { inputTokens: input, outputTokens: output, ...cache },
     ...(stopReason !== null ? { stopReason } : {}),
   };
 }

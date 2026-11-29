@@ -25,12 +25,27 @@ export interface AiRequest {
    * The reply still resolves with the whole text and the usage.
    */
   readonly onText?: (delta: string) => void;
+  /**
+   * MX.3: a long block that leads the request and is the same from one
+   * message to the next (the dock's campaign context). The live client sends
+   * it as a second system block carrying the prompt-cache marker, so
+   * follow-up messages reuse it cheaply.
+   */
+  readonly context?: string;
 }
 
 export interface AiUsage {
   readonly inputTokens: number;
   readonly outputTokens: number;
+  /** MX.3: prompt tokens written to the cache (billed at 1.25× input). */
+  readonly cacheWriteTokens?: number;
+  /** MX.3: prompt tokens read from the cache (billed at 0.1× input). */
+  readonly cacheReadTokens?: number;
 }
+
+/** MX.3: Anthropic's prompt-cache prices as multiples of the input price (5-minute cache). */
+export const CACHE_WRITE_FACTOR = 1.25;
+export const CACHE_READ_FACTOR = 0.1;
 
 export interface AiReply {
   readonly text: string;
@@ -147,8 +162,16 @@ export function priceOf(model: string, inputTokens = 0): ModelPrice {
 
 /** Cost of one reply in US dollars. */
 export function costOf(model: string, usage: AiUsage): number {
-  const p = priceOf(model, usage.inputTokens);
-  return (usage.inputTokens * p.input + usage.outputTokens * p.output) / 1_000_000;
+  const write = usage.cacheWriteTokens ?? 0;
+  const read = usage.cacheReadTokens ?? 0;
+  const p = priceOf(model, usage.inputTokens + write + read);
+  return (
+    (usage.inputTokens * p.input +
+      write * p.input * CACHE_WRITE_FACTOR +
+      read * p.input * CACHE_READ_FACTOR +
+      usage.outputTokens * p.output) /
+    1_000_000
+  );
 }
 
 export interface SpendSnapshot {
@@ -168,11 +191,12 @@ export class SpendCounter {
 
   record(reply: AiReply): void {
     const { inputTokens, outputTokens } = reply.usage;
-    if (![inputTokens, outputTokens].every((n) => Number.isInteger(n) && n >= 0)) {
+    const cached = [reply.usage.cacheWriteTokens ?? 0, reply.usage.cacheReadTokens ?? 0];
+    if (![inputTokens, outputTokens, ...cached].every((n) => Number.isInteger(n) && n >= 0)) {
       throw new AiError('The AI reply reported unusable token counts', 'bad-reply');
     }
     this.calls += 1;
-    this.inputTokens += inputTokens;
+    this.inputTokens += inputTokens + cached[0]! + cached[1]!;
     this.outputTokens += outputTokens;
     this.dollars += costOf(reply.model, reply.usage);
   }

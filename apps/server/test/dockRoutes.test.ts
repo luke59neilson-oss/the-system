@@ -50,7 +50,12 @@ describe('the dock request (MX.2)', () => {
       payload: { page: 'Page: Library\n- Name [unsaved]: Tidecaller', message: 'Ideas?' },
     });
     expect(res.statusCode).toBe(200);
-    expect(res.json()).toEqual({ text: 'Sure.', status: { hasKey: true } });
+    expect(res.json()).toMatchObject({ text: 'Sure.', status: { hasKey: true } });
+    // MX.3: this message's cost and the dock's own line on the spend counter.
+    expect(res.json().cost).toBeGreaterThan(0);
+    expect(res.json().dock).toMatchObject({ calls: 1 });
+    // No campaign open: no context block.
+    expect(seen[0]!.context).toBeUndefined();
     expect(seen[0]!.messages[0]!.content).toContain('- Name [unsaved]: Tidecaller');
   });
 
