@@ -110,13 +110,27 @@ export function ClaudeDock({
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
-      if (!matchesShortcut(e, shortcut)) return;
-      e.preventDefault();
-      toggle();
+      // MX.1 review: a held key repeats, an IME composes, and a field that
+      // handled the key itself keeps it.
+      if (e.repeat || e.isComposing || e.defaultPrevented) return;
+      if (matchesShortcut(e, shortcut)) {
+        e.preventDefault();
+        toggle();
+        return;
+      }
+      // DESIGN §11a: Esc collapses the open dock from anywhere on the page,
+      // unless something else (a menu, a dialog, a drag) took the Esc first.
+      if (e.key === 'Escape' && dock.open && !gesture.current) {
+        const at = document.activeElement;
+        if (at instanceof Element && at.closest('dialog[open], [role="menu"], [aria-modal="true"]'))
+          return;
+        e.preventDefault();
+        collapse();
+      }
     };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
-  }, [shortcut, toggle]);
+  }, [shortcut, toggle, collapse, dock.open]);
 
   // Docked and open: the page narrows beside the dock instead of being covered.
   const inset = pageInset(dock, vp);
@@ -210,7 +224,11 @@ export function ClaudeDock({
           }}
           onPointerMove={onPointerMove}
           onPointerUp={onPointerUp}
-          onPointerCancel={onPointerUp}
+          onPointerCancel={() => {
+            // MX.1 review: a cancelled pointer drops the gesture; nothing is saved.
+            gesture.current = null;
+            setLiveState(null);
+          }}
         >
           <header
             className="claude-dock-header"

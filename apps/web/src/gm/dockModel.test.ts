@@ -22,6 +22,7 @@ import {
   resizeFloating,
   serializeDock,
   shortcutFromKey,
+  isReservedShortcut,
   toggleDock,
   type DockState,
 } from './dockModel';
@@ -162,6 +163,24 @@ describe('saving and restoring', () => {
 });
 
 describe('the shortcut', () => {
+  it('refuses editing and browser shortcuts (MX.1 review)', () => {
+    for (const k of [
+      'Ctrl+C',
+      'Ctrl+V',
+      'Ctrl+X',
+      'Ctrl+A',
+      'Ctrl+Z',
+      'Ctrl+Shift+Z',
+      'Meta+V',
+      'Ctrl+S',
+    ])
+      expect(isReservedShortcut(k)).toBe(true);
+    expect(isReservedShortcut('Ctrl+K')).toBe(false);
+    expect(isReservedShortcut('Ctrl+Shift+L')).toBe(false);
+    expect(parseShortcut('Ctrl+C')).toBe(DEFAULT_SHORTCUT);
+    expect(parseShortcut('Meta+Z')).toBe(DEFAULT_SHORTCUT);
+  });
+
   it('Ctrl+K by default, and matches that press only', () => {
     expect(parseShortcut(null)).toBe(DEFAULT_SHORTCUT);
     expect(matchesShortcut(key('k', { ctrlKey: true }), DEFAULT_SHORTCUT)).toBe(true);

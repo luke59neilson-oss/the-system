@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { DEFAULT_SHORTCUT, parseShortcut, shortcutFromKey } from './dockModel';
+import { DEFAULT_SHORTCUT, isReservedShortcut, parseShortcut, shortcutFromKey } from './dockModel';
 
 // MX.1 (DESIGN §11a): the Claude dock's open/close shortcut (Ctrl+K by
 // default), saved on this device and editable in co-DM settings, plus the
@@ -69,6 +69,10 @@ export function DockShortcutSetting() {
             }
             e.preventDefault();
             e.stopPropagation();
+            if (isReservedShortcut(next)) {
+              setNote(`${next} is kept for copying, pasting and the browser; pick another`);
+              return;
+            }
             saveShortcut(next);
             setNote(`Saved: ${next}`);
           }}

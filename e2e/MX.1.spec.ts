@@ -86,6 +86,14 @@ test('the dock opens on every console page, floats, docks and keeps its spot', a
   await expect(dock(gm)).toHaveCount(0);
   await expect(tab(gm)).toBeFocused();
 
+  // MX.1 review: Esc collapses it from anywhere on the page, not only from
+  // inside the dock.
+  await tab(gm).click();
+  await expect(dock(gm)).toBeVisible();
+  await gm.locator('body').click({ position: { x: 5, y: 300 } });
+  await gm.keyboard.press('Escape');
+  await expect(dock(gm)).toHaveCount(0);
+
   // Ctrl+K on each tab.
   for (const t of ['session', 'progression', 'evolutions', 'library'] as const) {
     await openTab(gm, t);
@@ -174,6 +182,10 @@ test('the shortcut is editable in co-DM settings', async ({ browser }) => {
   const box = gm.getByTestId('dock-shortcut');
   await expect(box).toHaveValue('Ctrl+K');
   await box.focus();
+  // MX.1 review: copy, paste and the like are refused.
+  await gm.keyboard.press('Control+c');
+  await expect(box).toHaveValue('Ctrl+K');
+  await expect(gm.locator('.dock-shortcut')).toContainText('pick another');
   await gm.keyboard.press('Control+Shift+L');
   await expect(box).toHaveValue('Ctrl+Shift+L');
   // Setting it did not open the dock.

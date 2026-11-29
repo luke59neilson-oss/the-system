@@ -199,6 +199,40 @@ export interface KeyLike {
 
 const MODIFIERS = ['Ctrl', 'Alt', 'Shift', 'Meta'] as const;
 
+/**
+ * MX.1 review: editing and browser shortcuts the dock may never take, or
+ * every copy, paste, undo or save on a GM page would open the dock instead.
+ */
+const RESERVED = new Set([
+  ...[
+    'A',
+    'C',
+    'V',
+    'X',
+    'Z',
+    'Y',
+    'S',
+    'F',
+    'P',
+    'R',
+    'W',
+    'T',
+    'N',
+    'Q',
+    'L',
+    'Tab',
+    'F4',
+  ].flatMap((k) => [`Ctrl+${k}`, `Meta+${k}`]),
+  ...['Z', 'T', 'N', 'W', 'Tab'].flatMap((k) => [`Ctrl+Shift+${k}`, `Shift+Meta+${k}`]),
+]);
+RESERVED.add('Alt+F4');
+RESERVED.add('Alt+Tab');
+
+/** True for a shortcut the dock refuses because the browser or the OS needs it. */
+export function isReservedShortcut(shortcut: string): boolean {
+  return RESERVED.has(shortcut);
+}
+
 /** "Ctrl+Shift+K" from a key press, or null for a bare key, a modifier alone or no Ctrl/Alt/Meta. */
 export function shortcutFromKey(e: KeyLike): string | null {
   if (['Control', 'Alt', 'Shift', 'Meta'].includes(e.key)) return null;
@@ -223,7 +257,8 @@ export function parseShortcut(raw: string | null): string {
   if (!parts.every((p) => (MODIFIERS as readonly string[]).includes(p))) return DEFAULT_SHORTCUT;
   if (!parts.some((p) => p !== 'Shift')) return DEFAULT_SHORTCUT;
   const ordered = MODIFIERS.filter((m) => parts.includes(m));
-  return [...ordered, key.length === 1 ? key.toUpperCase() : key].join('+');
+  const normal = [...ordered, key.length === 1 ? key.toUpperCase() : key].join('+');
+  return isReservedShortcut(normal) ? DEFAULT_SHORTCUT : normal;
 }
 
 export function matchesShortcut(e: KeyLike, shortcut: string): boolean {
