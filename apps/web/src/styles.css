@@ -4031,3 +4031,130 @@ ol.change-log li.undone .change-text {
 .ideas-list .muted {
   margin: 0.15rem 0 0.35rem;
 }
+
+/* MX.1 Claude dock (DESIGN §11a): the right-edge tab, docked or floating. */
+.app {
+  padding-right: var(--claude-dock-inset, 0px);
+}
+.claude-dock-tab {
+  position: fixed;
+  top: 50%;
+  z-index: 36;
+  transform: translateY(-50%);
+  writing-mode: vertical-rl;
+  padding: 14px 6px;
+  font-family: var(--mono);
+  letter-spacing: 0.08em;
+  color: var(--accent);
+  background: #141c2c;
+  border: 1px solid var(--border);
+  border-right: none;
+  border-radius: 6px 0 0 6px;
+  box-shadow: 0 0 10px var(--glow);
+}
+.claude-dock-tab.open {
+  color: var(--text);
+}
+.claude-dock {
+  position: fixed;
+  z-index: 35;
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  background: #101727;
+  border: 1px solid var(--border);
+  box-shadow: 0 0 18px var(--glow);
+}
+.claude-dock.docked {
+  border-width: 0 0 0 1px;
+}
+.claude-dock.floating {
+  border-radius: 8px;
+}
+.claude-dock:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: -2px;
+}
+.claude-dock-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 8px 12px;
+  border-bottom: 1px solid var(--border);
+  cursor: grab;
+  user-select: none;
+  touch-action: none;
+}
+.claude-dock.dragging .claude-dock-header {
+  cursor: grabbing;
+}
+.claude-dock-header h2 {
+  margin: 0;
+}
+.claude-dock-actions {
+  display: flex;
+  gap: 6px;
+}
+.claude-dock-body {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  padding: 12px;
+}
+.claude-dock-nokey p {
+  margin: 0 0 8px;
+}
+.claude-dock-hint {
+  font-size: 0.85rem;
+}
+.claude-dock-resize {
+  position: absolute;
+  touch-action: none;
+}
+.claude-dock-resize.edge-left,
+.claude-dock-resize.edge-dock-left {
+  top: 0;
+  bottom: 0;
+  left: -4px;
+  width: 8px;
+  cursor: ew-resize;
+}
+.claude-dock-resize.edge-right {
+  top: 0;
+  bottom: 0;
+  right: -4px;
+  width: 8px;
+  cursor: ew-resize;
+}
+.claude-dock-resize.edge-bottom {
+  left: 0;
+  right: 0;
+  bottom: -4px;
+  height: 8px;
+  cursor: ns-resize;
+}
+.claude-dock-resize.edge-bottom-left,
+.claude-dock-resize.edge-bottom-right {
+  bottom: -6px;
+  width: 14px;
+  height: 14px;
+}
+.claude-dock-resize.edge-bottom-left {
+  left: -6px;
+  cursor: nesw-resize;
+}
+.claude-dock-resize.edge-bottom-right {
+  right: -6px;
+  cursor: nwse-resize;
+}
+.claude-dock-snap {
+  position: fixed;
+  top: 0;
+  right: 0;
+  bottom: 0;
+  z-index: 34;
+  border-left: 2px dashed var(--accent);
+  background: rgba(156, 194, 255, 0.08);
+  pointer-events: none;
+}

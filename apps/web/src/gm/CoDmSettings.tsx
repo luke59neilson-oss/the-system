@@ -1,5 +1,6 @@
 import { useEffect, useState, type FormEvent } from 'react';
 import { CAMPAIGN_CHANGED } from './campaignsModel';
+import { DockShortcutSetting } from './DockShortcut';
 import { QuickResponseSettings } from './QuickResponseSettings';
 import { shouldPollSpend, spendLine, useLiveSpend } from './spend';
 
@@ -204,6 +205,7 @@ export function CoDmSettings({ gmKey, campaignName }: { gmKey: string; campaignN
             Test connection
           </button>
           <p data-testid="codm-spend">{spendLine(spend ?? status.spend)}</p>
+          <DockShortcutSetting />
           {/* ML.4: keyed by id, so a campaign switch reloads the form, never saving one campaign's setup over another's. */}
           {campaignId !== null && <QuickResponseSettings key={campaignId} gmKey={gmKey} />}
           {message && (

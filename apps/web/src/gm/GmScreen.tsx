@@ -1,4 +1,6 @@
 import {
+  lazy,
+  Suspense,
   useCallback,
   useEffect,
   useMemo,
@@ -65,6 +67,10 @@ import { ConsoleTabs, Place, useConsoleTab } from './ConsoleTabs';
 import { PanelGrid } from './MovablePanels';
 import { NeedsYou } from './NeedsYou';
 import { tabOf } from './tabsModel';
+
+// MX.1: the Claude dock is its own chunk, loaded only once a campaign is open
+// in the GM console, so the player screens never fetch it.
+const ClaudeDock = lazy(() => import('./ClaudeDock').then((m) => ({ default: m.ClaudeDock })));
 
 /**
  * Minimal GM screen (ROADMAP MS.1): create a campaign and characters from a
@@ -576,6 +582,12 @@ function GmConsole({
             </div>
           )}
         </div>
+      )}
+      {/* MX.1: the Claude dock, on every page of an open campaign (DESIGN §11a). */}
+      {state && (
+        <Suspense fallback={null}>
+          <ClaudeDock gmKey={gmKey} onOpenSettings={() => openWindow('codm-settings')} />
+        </Suspense>
       )}
     </main>
   );
