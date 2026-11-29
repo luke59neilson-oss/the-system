@@ -65,6 +65,18 @@ export function mergeReports(reports: readonly ContextReport[]): PageContext {
   return out;
 }
 
+const unsavedOf = (r: ContextReport): string =>
+  JSON.stringify((r.fields ?? []).filter((f) => f.unsaved).map((f) => [f.label, f.value]));
+
+/** Whether a form's new report reflects the GM's own action. */
+function gmChange(before: ContextReport, after: ContextReport): boolean {
+  return (
+    before.record?.kind !== after.record?.kind ||
+    before.record?.id !== after.record?.id ||
+    unsavedOf(before) !== unsavedOf(after)
+  );
+}
+
 /**
  * The registry the GM screen holds; pages and forms report while mounted.
  * Reports without a record (the page, a panel) all apply, in the order they
@@ -83,9 +95,10 @@ export class ContextRegistry {
     const before = this.reports.get(id);
     const isForm = report.record !== undefined;
     let touched = before?.touched ?? 0;
-    if (isForm && before && JSON.stringify(before.report) !== JSON.stringify(report)) {
-      touched = ++this.clock;
-    }
+    // Only the GM's own work makes a form current: another record opened in
+    // it, or its unsaved values changed. A live update that only re-labels
+    // the form (a renamed character, new rules) does not steal the dock.
+    if (isForm && before && gmChange(before.report, report)) touched = ++this.clock;
     if (!isForm && report.page !== undefined && before?.report.page !== report.page) {
       for (const entry of this.reports.values()) entry.touched = 0;
     }

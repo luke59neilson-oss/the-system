@@ -232,3 +232,74 @@ export function evolutionContext(input: {
     fields,
   };
 }
+
+/** One option card of the three-step builder, as the dock sees it. */
+export interface EvolutionStepCardInput {
+  readonly name: string;
+  readonly rarity: string;
+  readonly description: string;
+  readonly stats: Readonly<Record<string, number>>;
+  readonly free: number;
+  readonly bonus: Readonly<Record<string, number>>;
+  readonly transforms: readonly {
+    readonly skill: string;
+    readonly merge?: string;
+    readonly name: string;
+    readonly rarity: string;
+  }[];
+}
+
+/**
+ * The three-step Evolutions builder (the default shape, D305): every card of
+ * every step. Nothing is saved until it is released, so every value the GM
+ * typed is unsaved; a card's starting name is the current class, profession
+ * or race and is not.
+ */
+export function evolutionStepsContext(input: {
+  readonly characterId: string;
+  readonly characterName: string;
+  readonly steps: readonly {
+    readonly label: string;
+    readonly current: string;
+    readonly cards: readonly EvolutionStepCardInput[];
+  }[];
+  readonly rules: Pick<RulesConfig, 'stats'>;
+}): ContextReport {
+  const fields: ContextField[] = [
+    { key: 'shape', label: 'Shape', value: 'Three steps', unsaved: false },
+  ];
+  for (const step of input.steps) {
+    step.cards.forEach((c, i) => {
+      const at = `${step.label} option ${i + 1}`;
+      const add = (key: string, label: string, value: unknown, unsaved?: boolean) => {
+        const text = showValue(value);
+        fields.push({
+          key: `${step.label.toLowerCase()}${i + 1}.${key}`,
+          label: `${at} ${label}`,
+          value: text,
+          unsaved: unsaved ?? text !== '',
+        });
+      };
+      add('name', 'name', c.name, c.name !== step.current);
+      add('rarity', 'rarity', c.rarity, false);
+      add('description', 'description', c.description);
+      add('stats', 'points per level', named(input.rules, c.stats), false);
+      add('free', 'free points per level', c.free === 0 ? '' : c.free, false);
+      add('bonus', 'one-time bonus', named(input.rules, c.bonus));
+      add(
+        'transforms',
+        'skill transforms',
+        c.transforms.map((t) =>
+          t.skill === ''
+            ? ''
+            : `${t.skill}${t.merge ? ` + ${t.merge}` : ''} → ${t.name || '?'} (${t.rarity})`,
+        ),
+      );
+    });
+  }
+  return {
+    panel: 'Evolution builder',
+    record: { kind: 'Evolution', id: input.characterId, name: input.characterName },
+    fields,
+  };
+}

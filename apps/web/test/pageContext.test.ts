@@ -26,6 +26,7 @@ import {
 import {
   bestiaryContext,
   evolutionContext,
+  evolutionStepsContext,
   itemContext,
   originContext,
   questContext,
@@ -56,14 +57,27 @@ describe('the page-context registry (MX.2)', () => {
     expect(reg.current()).toEqual({ ...EMPTY_CONTEXT, page: 'Library & settings' });
     reg.touch('class');
     expect(reg.current()).toEqual({ page: 'Library & settings', ...ranger });
-    // Typing in the item form (its report changes) makes it the one.
-    reg.report('item', { panel: 'Items', record: { kind: 'Item', id: null, name: 'S' } });
+    // Typing in the item form (an unsaved value changes) makes it the one.
+    const typed = {
+      panel: 'Items',
+      record: { kind: 'Item', id: null, name: 'S' },
+      fields: [{ key: 'name', label: 'Name', value: 'S', unsaved: true }],
+    };
+    reg.report('item', typed);
     expect(reg.current().record).toEqual({ kind: 'Item', id: null, name: 'S' });
     reg.touch('class');
     expect(reg.current().record?.name).toBe('Ranger');
     // The same report again is not activity.
-    reg.report('item', { panel: 'Items', record: { kind: 'Item', id: null, name: 'S' } });
+    reg.report('item', typed);
     expect(reg.current().record?.name).toBe('Ranger');
+    // A live update that only re-labels the item form (QF review: a renamed
+    // character or new rules) does not take the dock from the class form.
+    reg.report('item', { ...typed, panel: 'Items (2)', selection: 'pushed' });
+    expect(reg.current().record?.name).toBe('Ranger');
+    // Opening another record in it is the GM's doing.
+    reg.report('item', { ...typed, record: { kind: 'Item', id: 'sword', name: 'Sword' } });
+    expect(reg.current().record?.name).toBe('Sword');
+    reg.touch('class');
     // A new page clears the forms the GM worked in on the old one.
     reg.report('page', { page: 'Session' });
     expect(reg.current()).toEqual({ ...EMPTY_CONTEXT, page: 'Session' });
@@ -334,5 +348,52 @@ describe('what each form reports (MX.2)', () => {
     expect(field(report, 'option1.transforms')?.value).toBe('Basic Archery → Archery (common)');
     expect(field(report, 'option2.className')).toMatchObject({ value: 'Archer', unsaved: false });
     expect(field(report, 'option2.description')?.unsaved).toBe(false);
+  });
+  it('the three-step Evolutions builder reports every card (review: the default shape)', () => {
+    const stat = rules.stats.list[0]!;
+    const card = {
+      rarity: 'common',
+      description: '',
+      stats: { [stat.id]: 2 },
+      free: 0,
+      bonus: {},
+      transforms: [],
+    };
+    const report = evolutionStepsContext({
+      characterId: 'jake',
+      characterName: 'Jake',
+      rules,
+      steps: [
+        {
+          label: 'Class',
+          current: 'Archer',
+          cards: [
+            { ...card, name: 'Archer' },
+            {
+              ...card,
+              name: 'Ambitious Hunter',
+              description: 'Sharper.',
+              bonus: { [stat.id]: 3 },
+              transforms: [{ skill: 'Basic Archery', name: 'Archery', rarity: 'rare' }],
+            },
+          ],
+        },
+        { label: 'Profession', current: '', cards: [] },
+        { label: 'Race', current: 'Human', cards: [{ ...card, name: 'Human', free: 5 }] },
+      ],
+    });
+    expect(report.record).toEqual({ kind: 'Evolution', id: 'jake', name: 'Jake' });
+    expect(field(report, 'shape')?.value).toBe('Three steps');
+    expect(field(report, 'class1.name')).toMatchObject({ value: 'Archer', unsaved: false });
+    expect(field(report, 'class2.name')).toMatchObject({
+      value: 'Ambitious Hunter',
+      unsaved: true,
+    });
+    expect(field(report, 'class2.description')).toMatchObject({ value: 'Sharper.', unsaved: true });
+    expect(field(report, 'class2.bonus')?.value).toBe(`${stat.name} 3`);
+    expect(field(report, 'class2.transforms')?.value).toBe('Basic Archery → Archery (rare)');
+    expect(field(report, 'class1.stats')?.value).toBe(`${stat.name} 2`);
+    expect(field(report, 'race1.free')?.value).toBe('5');
+    expect(report.fields?.some((f) => f.key.startsWith('profession'))).toBe(false);
   });
 });
