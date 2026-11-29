@@ -86,13 +86,21 @@ function opened(before: ContextReport | undefined, after: ContextReport): boolea
  * is focused or a record is opened in it, and a new page clears that.
  */
 export class ContextRegistry {
-  private readonly reports = new Map<string, { report: ContextReport; touched: number }>();
+  private readonly reports = new Map<
+    string,
+    { report: ContextReport; touched: number; shown: boolean }
+  >();
   private readonly listeners = new Set<() => void>();
   private snapshot: PageContext = EMPTY_CONTEXT;
   private clock = 0;
 
-  /** Adds or replaces a source's report; the first report of an id keeps its place. */
-  report(id: string, report: ContextReport): void {
+  /**
+   * Adds or replaces a source's report; the first report of an id keeps its
+   * place. `shown` is false for a form whose window is on another tab
+   * (windows stay mounted there): it never counts and opens nothing, and
+   * coming back into view is not opening it (MX.2 review round 2).
+   */
+  report(id: string, report: ContextReport, shown = true): void {
     const before = this.reports.get(id);
     const isForm = report.record !== undefined;
     // A form counts once the GM works in it: focus (`touch`), or a record
@@ -100,19 +108,19 @@ export class ContextRegistry {
     // that mounts on a new draft does not count until focused; forms that
     // mount with their page are cleared by the page's own report, which React
     // runs after its children's.
-    let touched = before?.touched ?? 0;
-    if (isForm && opened(before?.report, report)) touched = ++this.clock;
+    let touched = shown ? (before?.touched ?? 0) : 0;
+    if (isForm && shown && opened(before?.report, report)) touched = ++this.clock;
     if (!isForm && report.page !== undefined && before?.report.page !== report.page) {
       for (const entry of this.reports.values()) entry.touched = 0;
     }
-    this.reports.set(id, { report, touched });
+    this.reports.set(id, { report, touched, shown });
     this.changed();
   }
 
   /** The GM is working in this form now (it took focus). */
   touch(id: string): void {
     const entry = this.reports.get(id);
-    if (!entry || entry.report.record === undefined) return;
+    if (!entry || entry.report.record === undefined || !entry.shown) return;
     entry.touched = ++this.clock;
     this.changed();
   }
@@ -133,9 +141,14 @@ export class ContextRegistry {
   private changed(): void {
     const entries = [...this.reports.values()];
     const base = entries.filter((e) => e.report.record === undefined).map((e) => e.report);
-    let form: { report: ContextReport; touched: number } | undefined;
+    let form: { report: ContextReport; touched: number; shown: boolean } | undefined;
     for (const e of entries) {
-      if (e.report.record !== undefined && e.touched > 0 && (!form || e.touched > form.touched)) {
+      if (
+        e.report.record !== undefined &&
+        e.shown &&
+        e.touched > 0 &&
+        (!form || e.touched > form.touched)
+      ) {
         form = e;
       }
     }

@@ -1,5 +1,6 @@
 import { memo, useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
 import { MovablePlace } from './MovablePanels';
+import { WindowShown } from './PageContextReport';
 import { TABS, WINDOWS, parseTab, tabAfterKey, tabOf, type ConsoleTab } from './tabsModel';
 
 // MU.1 (DESIGN §9a): the console's tab bar and the wrapper that shows each
@@ -85,7 +86,9 @@ export function Place({ id, tab, children }: { id: string; tab: ConsoleTab; chil
   const shown = WINDOWS[id]?.includes(tab) ?? false;
   return (
     <MovablePlace id={id} shown={shown}>
-      <Frozen shown={shown}>{children}</Frozen>
+      <WindowShown.Provider value={shown}>
+        <Frozen shown={shown}>{children}</Frozen>
+      </WindowShown.Provider>
     </MovablePlace>
   );
 }

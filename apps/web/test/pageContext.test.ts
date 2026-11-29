@@ -128,6 +128,36 @@ describe('the page-context registry (MX.2)', () => {
     expect(calls).toBe(seen);
   });
 
+  it('a form on a hidden tab never counts, and coming into view is not opening it', () => {
+    const reg = new ContextRegistry();
+    reg.report('page', { page: 'Home' });
+    const evo = {
+      panel: 'Evolution builder',
+      record: { kind: 'Evolution', id: 'jake', name: 'Jake' },
+    };
+    // Mounts hidden with a ready character, then the roster changes it: not current.
+    reg.report('evo', evo, false);
+    reg.report(
+      'evo',
+      { ...evo, record: { kind: 'Evolution', id: 'miranda', name: 'Miranda' } },
+      false,
+    );
+    reg.touch('evo');
+    expect(reg.current()).toEqual({ ...EMPTY_CONTEXT, page: 'Home' });
+    // Its tab opens: the page report and the shown form, same record: not opened.
+    reg.report('page', { page: 'Evolutions' });
+    reg.report('evo', { ...evo, record: { kind: 'Evolution', id: 'miranda', name: 'Miranda' } });
+    expect(reg.current()).toEqual({ ...EMPTY_CONTEXT, page: 'Evolutions' });
+    // Picking another character there is the GM's doing.
+    reg.report('evo', evo);
+    expect(reg.current().record?.name).toBe('Jake');
+    // Hidden again (another tab), it drops out.
+    reg.report('page', { page: 'Session' });
+    reg.report('evo', evo, false);
+    reg.touch('evo');
+    expect(reg.current()).toEqual({ ...EMPTY_CONTEXT, page: 'Session' });
+  });
+
   it('a later form naming a record replaces the earlier fields; a panel alone keeps them', () => {
     const a = { key: 'a', label: 'A', value: '1', unsaved: true };
     expect(
