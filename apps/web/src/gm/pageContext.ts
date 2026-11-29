@@ -65,15 +65,39 @@ export function mergeReports(reports: readonly ContextReport[]): PageContext {
   return out;
 }
 
-/** The registry the GM screen holds; pages and forms report while mounted. */
+/**
+ * The registry the GM screen holds; pages and forms report while mounted.
+ * Reports without a record (the page, a panel) all apply, in the order they
+ * were first made. Several forms can share a page (the Library tab holds
+ * many), so only the one the GM last worked in counts: a form counts once it
+ * is touched (focused, or its report changed), and a new page clears that.
+ */
 export class ContextRegistry {
-  private readonly reports = new Map<string, ContextReport>();
+  private readonly reports = new Map<string, { report: ContextReport; touched: number }>();
   private readonly listeners = new Set<() => void>();
   private snapshot: PageContext = EMPTY_CONTEXT;
+  private clock = 0;
 
   /** Adds or replaces a source's report; the first report of an id keeps its place. */
   report(id: string, report: ContextReport): void {
-    this.reports.set(id, report);
+    const before = this.reports.get(id);
+    const isForm = report.record !== undefined;
+    let touched = before?.touched ?? 0;
+    if (isForm && before && JSON.stringify(before.report) !== JSON.stringify(report)) {
+      touched = ++this.clock;
+    }
+    if (!isForm && report.page !== undefined && before?.report.page !== report.page) {
+      for (const entry of this.reports.values()) entry.touched = 0;
+    }
+    this.reports.set(id, { report, touched });
+    this.changed();
+  }
+
+  /** The GM is working in this form now (it took focus). */
+  touch(id: string): void {
+    const entry = this.reports.get(id);
+    if (!entry || entry.report.record === undefined) return;
+    entry.touched = ++this.clock;
     this.changed();
   }
 
@@ -91,7 +115,15 @@ export class ContextRegistry {
   }
 
   private changed(): void {
-    this.snapshot = mergeReports([...this.reports.values()]);
+    const entries = [...this.reports.values()];
+    const base = entries.filter((e) => e.report.record === undefined).map((e) => e.report);
+    let form: { report: ContextReport; touched: number } | undefined;
+    for (const e of entries) {
+      if (e.report.record !== undefined && e.touched > 0 && (!form || e.touched > form.touched)) {
+        form = e;
+      }
+    }
+    this.snapshot = mergeReports(form ? [...base, form.report] : base);
     for (const l of this.listeners) l();
   }
 }

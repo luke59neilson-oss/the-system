@@ -15,6 +15,7 @@ import { itemDraftOf } from '../src/gm/itemLibraryModel';
 import { questDraftOf } from '../src/gm/questManagerModel';
 import {
   ContextRegistry,
+  EMPTY_CONTEXT,
   describeContext,
   FIELD_CHARS,
   formFields,
@@ -38,42 +39,46 @@ const field = (ctx: { readonly fields?: readonly ContextField[] }, key: string) 
   ctx.fields?.find((f) => f.key === key);
 
 describe('the page-context registry (MX.2)', () => {
-  it('merges the page, then its panel and form, and forgets a closed form', () => {
+  it('merges the page, then the form the GM is working in, and forgets a closed form', () => {
     const reg = new ContextRegistry();
     let calls = 0;
     const stop = reg.subscribe(() => calls++);
     reg.report('page', { page: 'Library & settings' });
-    reg.report('form', {
+    const ranger = {
       panel: 'Classes',
       record: { kind: 'Class', id: 'ranger', name: 'Ranger' },
       fields: [{ key: 'name', label: 'Name', value: 'Ranger', unsaved: false }],
       selection: 'Basic Archery',
-    });
-    expect(reg.current()).toEqual({
-      page: 'Library & settings',
-      panel: 'Classes',
-      record: { kind: 'Class', id: 'ranger', name: 'Ranger' },
-      fields: [{ key: 'name', label: 'Name', value: 'Ranger', unsaved: false }],
-      selection: 'Basic Archery',
-    });
-    // The page reporting again (a tab change) keeps its place before the form.
-    reg.report('page', { page: 'Session' });
-    expect(reg.current().page).toBe('Session');
+    };
+    reg.report('class', ranger);
+    reg.report('item', { panel: 'Items', record: { kind: 'Item', id: null, name: '' } });
+    // Mounted is not working in it: neither form counts yet.
+    expect(reg.current()).toEqual({ ...EMPTY_CONTEXT, page: 'Library & settings' });
+    reg.touch('class');
+    expect(reg.current()).toEqual({ page: 'Library & settings', ...ranger });
+    // Typing in the item form (its report changes) makes it the one.
+    reg.report('item', { panel: 'Items', record: { kind: 'Item', id: null, name: 'S' } });
+    expect(reg.current().record).toEqual({ kind: 'Item', id: null, name: 'S' });
+    reg.touch('class');
     expect(reg.current().record?.name).toBe('Ranger');
-    reg.remove('form');
-    expect(reg.current()).toEqual({
-      page: 'Session',
-      panel: null,
-      record: null,
-      fields: [],
-      selection: null,
-    });
-    expect(calls).toBe(4);
-    reg.remove('form');
-    expect(calls).toBe(4);
+    // The same report again is not activity.
+    reg.report('item', { panel: 'Items', record: { kind: 'Item', id: null, name: 'S' } });
+    expect(reg.current().record?.name).toBe('Ranger');
+    // A new page clears the forms the GM worked in on the old one.
+    reg.report('page', { page: 'Session' });
+    expect(reg.current()).toEqual({ ...EMPTY_CONTEXT, page: 'Session' });
+    reg.touch('class');
+    expect(reg.current().record?.name).toBe('Ranger');
+    reg.remove('class');
+    expect(reg.current()).toEqual({ ...EMPTY_CONTEXT, page: 'Session' });
+    const seen = calls;
+    reg.remove('class');
+    reg.touch('page');
+    reg.touch('nobody');
+    expect(calls).toBe(seen);
     stop();
     reg.report('page', { page: 'Home' });
-    expect(calls).toBe(4);
+    expect(calls).toBe(seen);
   });
 
   it('a later form naming a record replaces the earlier fields; a panel alone keeps them', () => {

@@ -7,6 +7,7 @@
 // can never be stored with it.
 import { AiError, type AiClient, type AiModelSettings } from './client';
 import { FixtureAiClient, streamPieces } from './fake';
+import { DOCK_PROMPT_START } from './dockRoutes';
 import { GENERATE_FIXTURES } from './fixtures/generate';
 import type { SecretCipher } from './keyStore';
 import type { SpeakerEmbedder } from '../speech/speakers';
@@ -63,6 +64,14 @@ export function e2eFakeClient(key: () => string | null, models: () => AiModelSet
           text: e2eSuggestions(last),
           model: models().fast,
           usage: { inputTokens: 400, outputTokens: 60 },
+        });
+      }
+      // MX.2, TEST ONLY: the dock's request read back, so the e2e sees what was sent.
+      if (last.startsWith(DOCK_PROMPT_START)) {
+        return Promise.resolve({
+          text: `Fake Claude received:\n${last}`,
+          model: models().strong,
+          usage: { inputTokens: 300, outputTokens: 40 },
         });
       }
       // MW.2, TEST ONLY: two clean drafts and a spell with no cost, which the builder flags.

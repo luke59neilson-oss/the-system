@@ -1,0 +1,79 @@
+import Fastify from 'fastify';
+import { describe, expect, it } from 'vitest';
+import { AiError, type AiClient, type AiRequest } from '../src/ai/client';
+import {
+  buildDockRequest,
+  DOCK_MESSAGE_MAX,
+  DOCK_PAGE_MAX,
+  DOCK_PROMPT_START,
+  registerDockRoutes,
+} from '../src/ai/dockRoutes';
+
+// MX.2 (D350): the dock's request carries the page block it was sent.
+const recording = (fail = false) => {
+  const seen: AiRequest[] = [];
+  const client: AiClient = {
+    complete(request) {
+      seen.push(request);
+      if (fail) return Promise.reject(new AiError('No API key is set', 'no-key'));
+      return Promise.resolve({
+        text: 'Sure.',
+        model: 'm',
+        usage: { inputTokens: 1, outputTokens: 1 },
+      });
+    },
+  } as AiClient;
+  return { seen, client };
+};
+
+const app = (client: AiClient) => {
+  const a = Fastify();
+  registerDockRoutes(a, { client, status: () => ({ hasKey: true }) });
+  return a;
+};
+
+describe('the dock request (MX.2)', () => {
+  it('puts the page block and the message in the request', () => {
+    const r = buildDockRequest('Page: Library\n- Description [unsaved]: Tidal', 'Shorter?');
+    const content = r.messages[0]!.content;
+    expect(content.startsWith(DOCK_PROMPT_START)).toBe(true);
+    expect(content).toContain('- Description [unsaved]: Tidal');
+    expect(content).toContain('Shorter?');
+    expect(r.system).toContain('[unsaved]');
+  });
+
+  it('the route sends what the browser reported and answers with the text', async () => {
+    const { seen, client } = recording();
+    const res = await app(client).inject({
+      method: 'POST',
+      url: '/api/gm/ai/dock',
+      payload: { page: 'Page: Library\n- Name [unsaved]: Tidecaller', message: 'Ideas?' },
+    });
+    expect(res.statusCode).toBe(200);
+    expect(res.json()).toEqual({ text: 'Sure.', status: { hasKey: true } });
+    expect(seen[0]!.messages[0]!.content).toContain('- Name [unsaved]: Tidecaller');
+  });
+
+  it('refuses a missing, blank or oversized body and shows the model error', async () => {
+    const { seen, client } = recording();
+    const a = app(client);
+    const post = (payload: object) => a.inject({ method: 'POST', url: '/api/gm/ai/dock', payload });
+    expect((await post({ page: 'x' })).statusCode).toBe(400);
+    expect((await post({ page: 'x', message: '   ' })).statusCode).toBe(400);
+    expect((await post({ page: 'x', message: 'y'.repeat(DOCK_MESSAGE_MAX + 1) })).statusCode).toBe(
+      400,
+    );
+    expect((await post({ page: 'x'.repeat(DOCK_PAGE_MAX + 1), message: 'y' })).statusCode).toBe(
+      400,
+    );
+    expect((await post({ page: 'x', message: 'y', extra: 1 })).statusCode).toBe(400);
+    expect(seen).toHaveLength(0);
+    const failing = await app(recording(true).client).inject({
+      method: 'POST',
+      url: '/api/gm/ai/dock',
+      payload: { page: 'x', message: 'y' },
+    });
+    expect(failing.statusCode).toBe(502);
+    expect(failing.json()).toMatchObject({ error: 'No API key is set' });
+  });
+});

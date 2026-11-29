@@ -38,6 +38,7 @@ import { StoreError, type BackupInfo, type CampaignStore, type CampaignSummary }
 import { registerCoDmRoutes, type CoDm } from './ai/coDm';
 import { draftsDir, registerPracticeDraftRoutes } from './ai/practiceRoutes';
 import { registerNotesRoutes } from './ai/notesRoutes';
+import { registerDockRoutes } from './ai/dockRoutes';
 import { evolutionReference } from './reference/evolutions';
 import { registerReferenceRoutes } from './reference/routes';
 import { NotesStore } from './ai/sessionNotes';
@@ -369,6 +370,9 @@ export async function createServer(options: CreateServerOptions): Promise<Fastif
         for (const w of logWriters) if (w.store === store) w.flushNow();
       },
     });
+    // MX.2: the Claude dock's request, carrying what the GM is looking at.
+    const dockCoDm = options.coDm;
+    registerDockRoutes(app, { client: dockCoDm.client, status: () => dockCoDm.status() });
     // MC.8: suggestion chips from the recent transcript (counted in the spend counter).
     const suggestCoDm = options.coDm;
     registerSuggestionRoutes(app, {
