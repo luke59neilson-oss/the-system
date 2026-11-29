@@ -70,11 +70,31 @@ export function registerDockRoutes(
     status: () => unknown;
     /** The open campaign; null on the Campaigns home. */
     active?: () => { store: CampaignStore } | null;
+    /** The running play session's id; the dock's line starts again with each one. */
+    sessionId?: () => string | null;
   },
 ): void {
-  // MX.3: the dock's own line on the spend counter (the session total counts it too).
+  // MX.3: the dock's own line on the spend counter (the session total counts it
+  // too); like the session total, it starts again when a new session (or none)
+  // is running.
   const dockSpend = new SpendCounter();
-  const client = counted(options.client, dockSpend);
+  const sessionNow = options.sessionId ?? (() => null);
+  let countedFor = sessionNow();
+  const followSession = () => {
+    const now = sessionNow();
+    if (now !== countedFor) {
+      countedFor = now;
+      dockSpend.reset();
+    }
+  };
+  const inner = counted(options.client, dockSpend);
+  const client: AiClient = {
+    ...inner,
+    complete: (request) => {
+      followSession();
+      return inner.complete(request);
+    },
+  };
   const campaign = (): { store: CampaignStore; state: CampaignState } | null => {
     const a = options.active?.();
     const state = a?.store.campaign.state;

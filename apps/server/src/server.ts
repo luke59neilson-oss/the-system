@@ -376,6 +376,7 @@ export async function createServer(options: CreateServerOptions): Promise<Fastif
       client: dockCoDm.client,
       status: () => dockCoDm.status(),
       active: () => active,
+      sessionId: () => active?.store.campaign.state?.currentSession ?? null,
     });
     // MC.8: suggestion chips from the recent transcript (counted in the spend counter).
     const suggestCoDm = options.coDm;
