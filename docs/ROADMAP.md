@@ -1110,6 +1110,25 @@ by the coordinator. Full reports with probes and file:line: `docs/reviews/2026-1
   verify with a screenshot first (d20 campaign, item with a stat bonus, 390×844
   and 1366×768); if confirmed, value and modifier stay together; screenshots.
 
+- [ ] **QF.75 Imported idea ids cannot be prototype names.** Sweep B
+  (Boundaries, haiku), confirmed by experiment: a story idea imported with
+  id `__proto__` sets the map's prototype instead of a key and vanishes at
+  the next idea event while its id stays in `ideaOrder`
+  (`packages/engine/src/events/reducer.ts` `idea.imported`). Refuse
+  prototype names in the idea id schema and parser (or build the map without
+  a prototype); also `Object.hasOwn` in `apps/server/src/ai/ideas.ts:48`.
+  *Accept:* engine test importing `__proto__` then adding an idea; server
+  test posting `idea: "constructor"`.
+- [ ] **QF.76 Idea tests that can fail.** Sweep B (Tests, fable), confirmed
+  by mutation: the MW.3 server canary (`apps/server/test/ideas.test.ts`
+  ~177) passes with both players joined as an unknown character and checks
+  no frame sent after the idea exists; removing `first.used ||` in
+  `apps/server/src/ai/ideas.ts:49` (a used idea offered again through a
+  chip) fails no test. *Accept:* the canary asserts the joins produced views
+  and scans frames from a phone and a pane that join after the idea is
+  added; a test that a used chip idea is not offered; both fail on the
+  mutation.
+
 ## MR — Luke's answers, batch 2 (2026-10-22)
 
 Answers to Q43–Q52 (DESIGN §2, §6, §7 updated; L14–L18). They change finished
@@ -1650,7 +1669,7 @@ DESIGN §6, §9a, §11. After MU. MW.4 covers the Evolutions tab (ME.3) too.
 
 DESIGN §11a. After MW.
 
-- [ ] **MX.1 Dock shell.** A right-edge **Claude** tab on every GM page of an
+- [x] **MX.1 Dock shell.** A right-edge **Claude** tab on every GM page of an
   open campaign (home, the four tabs, library forms, dialogs); Ctrl+K
   (editable); docked (the page narrows beside it) or floating (drag the
   header; drag to the right edge to dock); resizable; Esc collapses;
