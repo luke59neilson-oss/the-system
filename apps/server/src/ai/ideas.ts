@@ -45,7 +45,10 @@ export function ideasInPlay(
     words,
   });
   // The idea a chip was built on stays on offer when its generation is asked for.
-  const first = context.first === undefined ? undefined : state.ideas[context.first];
+  const first =
+    context.first === undefined || !Object.hasOwn(state.ideas, context.first)
+      ? undefined
+      : state.ideas[context.first];
   if (!first || first.used || chosen.includes(first)) return chosen;
   return [first, ...chosen].slice(0, Math.max(chosen.length, IDEAS_IN_PROMPT));
 }

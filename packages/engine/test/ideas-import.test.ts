@@ -104,6 +104,24 @@ describe('the Ideas board (MW.3)', () => {
     expect(execute(c, { type: 'idea.import', ideas: parsed.ideas }, ctx).ok).toBe(false);
     expect(c.state!.ideaOrder).toHaveLength(3);
   });
+  it('an idea imported with a prototype-name id survives later events (QF.75)', () => {
+    const parsed = parseIdeas(
+      JSON.stringify({
+        format: 'the-system-ideas',
+        version: 1,
+        ideas: [{ id: '__proto__', text: 'Hook text' }],
+      }),
+    );
+    if (!parsed.ok) throw new Error(parsed.error);
+    let c = gm(start(), { type: 'idea.import', ideas: parsed.ideas });
+    c = gm(c, { type: 'idea.add', text: 'second' });
+    const s = c.state!;
+    expect(Object.hasOwn(s.ideas, '__proto__')).toBe(true);
+    expect(
+      s.ideaOrder.map((id) => (Object.hasOwn(s.ideas, id) ? s.ideas[id]!.text : null)),
+    ).toEqual(['A bridge that eats names', 'Hook text', 'second']);
+    expect(JSON.parse(JSON.stringify(s.ideas))).toHaveProperty(['__proto__']);
+  });
   it('a player can neither issue idea commands nor see ideas', () => {
     const c = start();
     const asPlayer: CommandContext = {

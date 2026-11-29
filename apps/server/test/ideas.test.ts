@@ -86,6 +86,8 @@ describe('ideas in co-DM prompts (MW.3)', () => {
       'a',
     ]);
     expect(ideasInPlay(state, { words: 'nothing here', first: 'gone' })).toEqual([]);
+    // QF.75: a prototype name is not an idea.
+    expect(ideasInPlay(state, { words: 'nothing here', first: 'constructor' })).toEqual([]);
   });
 
   it('a pinned idea comes along with no connection; a stray one does not', () => {

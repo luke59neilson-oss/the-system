@@ -1832,7 +1832,13 @@ function applyEventRaw(state: CampaignState | null, event: DomainEvent): Campaig
       const order = [...state.ideaOrder];
       for (const idea of event.payload.ideas) {
         if (hasOwn(ideas, idea.id)) continue;
-        ideas[idea.id] = idea;
+        // QF.75: defined, not assigned, so an id like `__proto__` is an own key.
+        Object.defineProperty(ideas, idea.id, {
+          value: idea,
+          enumerable: true,
+          writable: true,
+          configurable: true,
+        });
         order.push(idea.id);
       }
       return { ...state, ideas, ideaOrder: order };
