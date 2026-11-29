@@ -795,3 +795,10 @@ DESIGN/ROADMAP; do not re-apply them.
     you open one. Default: as built (home = nothing open). Option: a
     "Campaigns" button that shows the list while the campaign stays open for
     the players, closing it only when you open another or delete it.
+
+102. **Which bestiary entries are NPCs for the Claude dock? (MX.2, D349)**
+    The app has no separate NPC form, so the dock's "Looking at" line calls a
+    bestiary entry an NPC when its category name sounds like people (a word
+    match). A category called "Allies" or "Contacts" reads as "Bestiary
+    entry". Default: the word match, as built on `wip/MX.2`. Option: a
+    "People" tick on each bestiary category.

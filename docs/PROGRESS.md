@@ -1,7 +1,7 @@
 # Progress
 
-**Status:** building MX (Claude dock): MX.1 checked 2026-11-29; QF.75 checked.
-**Next item:** QF.76 (idea tests that can fail), then MX.2 (page context).
+**Status:** building MX (Claude dock): MX.1, QF.75, QF.76 checked 2026-11-29; MX.2 built on `wip/MX.2`, review round 1 fixes in progress.
+**Next item:** resume `wip/MX.2` (fix its e2e, the two open Mediums, then review round 2), then MX.3.
 **Blockers:** none
 
 ## Run log
@@ -1756,4 +1756,13 @@ next item, blockers. -->
 - Sweep B (9f6fe02..d7aabf1): Boundaries haiku 0/1/1, Tests fable 0/2/5, UX sonnet 0/0/6; all 3 Mediums confirmed by experiment → QF.75 (fixed this run), QF.76; Lows to the Backlog. Rotation now C.
 - Tests: `npm run check` 2205 unit green at QF.75; e2e MX.1 4/4, plus MW.4, ML.1, MC.1, ML.4, M8.3 and the MU.A canary (by the build fork). Full e2e not run this run. Engine coverage not read.
 - Open `wip/*` branches: none. Next: QF.76, then MX.2. Blockers: none.
+
+### Run r1254ec7e · 2026-11-29 22:10–23:00 UTC (close-out at minute 42)
+- Close-out at minute 42; end minute about 50. Handed off at 41 (the 44 hand-off moved up: MX.2's e2e broke during review fixes and could not be diagnosed and re-reviewed before 52).
+- Preflight: no `add_repo` tool; repo at /home/claude/the-system (`npm run sync`: main at c37692e). Lock pushed cleanly; vitest 5.1.2; reviewer sonnet works (worktree; Agent blocks, so the QF.76 review and the MX.2 build fork ran as one parallel batch). No new answers. CI on main green at df01713. Hour 22: no sweep, no efficiency check.
+- Finished: QF.76 (idea canary asserts real Jake views on early and late phone and pane; a used chip idea is not offered; three mutations each fail a test; sonnet 0 H 0 M 0 L).
+- MX.2 (build fork): registry, form reports, dock Looking-at line, Ask box and `POST /api/gm/ai/dock` (D349, D350); check 2219 green and MX.1+MX.2 e2e 6/6 at 860a4be per the fork. Sonnet round 1: 1 H, 3 M, 5 L. High fixed at 3a456a9 (three-step evolution cards now reported). The NPC Medium went to Q102.
+- **Where I stopped (`wip/MX.2`, base 343b4f9, tip 0933e15):** at the tip, `e2e/MX.2.spec.ts` fails at its first line check: "Looking at: Home · Bestiary · Bestiary entry: new" instead of "Looking at: Home". The bestiary's new-entry form counts as touched on Home because its report changes as state loads. It also failed with the original touch rule restored, so first confirm whether 860a4be itself passes here, then bisect to 3a456a9. Next steps: (1) fix it so a form's report changing from live state (not the GM's focus or unsaved edits) never makes it current. That is also round 1's Medium "live updates steal the dock" (`apps/web/src/gm/pageContext.ts` `report()`). (2) Round 1's other Medium: a form the GM opens without focus is not shown. An attempt that counts a form's first report broke the e2e and was reverted (0933e15). (3) Add a unit test per fix, run check + MX.1/MX.2/ME.3/ME.5 e2e, then sonnet round 2 (required: round 1 had a High).
+- Tests: `npm run check` 2205 unit green at QF.76; QF.76 spec 6/6. MX.2 e2e red at the wip tip (above). Full e2e started but stopped at 68/189 (all passing) because it could not finish before 52. Engine coverage not read.
+- Open `wip/*` branches: `wip/MX.2`. Blockers: none.
 
