@@ -1,7 +1,7 @@
 # Progress
 
-**Status:** complete (2026-11-02): MW.A checked, `docs/DONE.md` written. Preview ready: Actions → Release → Run workflow (MW).
-**Next item:** none; build complete. M9.4 stays deferred until Luke asks.
+**Status:** building MX (Claude dock): MX.1 checked 2026-11-29; QF.75 checked.
+**Next item:** QF.76 (idea tests that can fail), then MX.2 (page context).
 **Blockers:** none
 
 ## Run log
@@ -1747,3 +1747,13 @@ next item, blockers. -->
 - Finished: MW.A (fable round 2 at 42e16c5: 0 H, 0 M, 7 L; Lows to the Backlog). No code changed this run. D345. `docs/DONE.md` written.
 - Tests on 42e16c5: `npm run check` 2180 unit; full `npm run e2e`: e2e 183 + latency 8, all passed. Engine coverage not read; no engine code changed. Desktop smoke not run.
 - Open `wip/*` branches: none to resume. Next: none. Preview ready: Actions → Release → Run workflow (MW). Blockers: none.
+
+### Run redc15c75 · 2026-11-29 21:06–21:52 UTC (close-out at minute 46)
+- Close-out at minute 46; end minute about 48 (QF.75's review returned at 46 and its fix was in; the next item, QF.76, needs a review that cannot return before the 52 hard stop, so it was not started).
+- Preflight: no `add_repo` tool; repo at /home/claude/the-system, `npm run sync` fast-forwarded main. Lock pushed cleanly; vitest 5.1.2; reviewers haiku, fable, sonnet work (worktree; Agent blocks, so sweep B and the MX.1 build fork ran as one parallel batch). No new answers. Hour 21: quality sweep B.
+- CI on main was red at 1d13376 (Nov 2): `apps/server/test/viewSize.probe.test.ts:112` QF.52 timing ratio (15.1 vs 25.6 ms); passed here alone ×3 (6.5 vs 21.7 ms), logged as a flake in QUALITY.md; this run's code push re-runs CI.
+- Finished: MX.1 (dock shell; sonnet round 1 0 H 3 M 7 L, round 2 0 H 0 M; D346, D347); QF.75 (prototype-name idea ids; sonnet 0 H 0 M 3 L; D348).
+- Sweep B (9f6fe02..d7aabf1): Boundaries haiku 0/1/1, Tests fable 0/2/5, UX sonnet 0/0/6; all 3 Mediums confirmed by experiment → QF.75 (fixed this run), QF.76; Lows to the Backlog. Rotation now C.
+- Tests: `npm run check` 2205 unit green at QF.75; e2e MX.1 4/4, plus MW.4, ML.1, MC.1, ML.4, M8.3 and the MU.A canary (by the build fork). Full e2e not run this run. Engine coverage not read.
+- Open `wip/*` branches: none. Next: QF.76, then MX.2. Blockers: none.
+

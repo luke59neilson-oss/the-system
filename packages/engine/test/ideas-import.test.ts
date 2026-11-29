@@ -120,7 +120,7 @@ describe('the Ideas board (MW.3)', () => {
     expect(
       s.ideaOrder.map((id) => (Object.hasOwn(s.ideas, id) ? s.ideas[id]!.text : null)),
     ).toEqual(['A bridge that eats names', 'Hook text', 'second']);
-    expect(JSON.parse(JSON.stringify(s.ideas))).toHaveProperty(['__proto__']);
+    expect(Object.hasOwn(JSON.parse(JSON.stringify(s.ideas)) as object, '__proto__')).toBe(true);
   });
   it('a player can neither issue idea commands nor see ideas', () => {
     const c = start();

@@ -1110,7 +1110,7 @@ by the coordinator. Full reports with probes and file:line: `docs/reviews/2026-1
   verify with a screenshot first (d20 campaign, item with a stat bonus, 390×844
   and 1366×768); if confirmed, value and modifier stay together; screenshots.
 
-- [ ] **QF.75 Imported idea ids cannot be prototype names.** Sweep B
+- [x] **QF.75 Imported idea ids cannot be prototype names.** Sweep B
   (Boundaries, haiku), confirmed by experiment: a story idea imported with
   id `__proto__` sets the map's prototype instead of a key and vanishes at
   the next idea event while its id stays in `ideaOrder`
