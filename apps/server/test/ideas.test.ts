@@ -86,6 +86,12 @@ describe('ideas in co-DM prompts (MW.3)', () => {
       'a',
     ]);
     expect(ideasInPlay(state, { words: 'nothing here', first: 'gone' })).toEqual([]);
+    // QF.76: a chip built on an idea since marked used no longer offers it.
+    const used = {
+      ...state,
+      ideas: { ...state.ideas, a: { ...state.ideas['a']!, used: true } },
+    } as CampaignState;
+    expect(ideasInPlay(used, { words: 'nothing here', first: 'a' })).toEqual([]);
     // QF.75: a prototype name is not an idea.
     expect(ideasInPlay(state, { words: 'nothing here', first: 'constructor' })).toEqual([]);
   });
@@ -178,7 +184,25 @@ describe('ideas are GM-only (MW.3 canary)', () => {
     expect(store.campaign.state?.ideaOrder).toHaveLength(2);
     expect(JSON.stringify(gm)).toContain(SECRET);
     expect(phone.length).toBeGreaterThanOrEqual(before);
-    expect(JSON.stringify(phone)).not.toContain(SECRET);
-    expect(JSON.stringify(pane)).not.toContain(SECRET);
+    // QF.76: a phone and a pane that join once the ideas exist get a full
+    // view built from that state, which is where a leak would show.
+    const latePhone: ServerMessage[] = [];
+    hub
+      .connect((m) => latePhone.push(m))
+      .receive(JSON.stringify({ type: 'join', role: 'player', characterId: 'jake' }));
+    const latePane: ServerMessage[] = [];
+    hub
+      .connect((m) => latePane.push(m))
+      .receive(JSON.stringify({ type: 'join', role: 'player', characterId: 'jake', viewAs: true }));
+    // Every player connection joined as Jake and was sent his view, so the
+    // scans below read real frames rather than an error.
+    for (const frames of [phone, pane, latePhone, latePane]) {
+      expect(frames.some((m) => m.type === 'joined' && m.characterId === 'jake')).toBe(true);
+      const views = frames.filter((m) => m.type === 'view');
+      expect(views.length).toBeGreaterThan(0);
+      expect(views.every((m) => m.type === 'view' && m.view.viewerId === 'jake')).toBe(true);
+      expect(frames.some((m) => m.type === 'error')).toBe(false);
+      expect(JSON.stringify(frames)).not.toContain(SECRET);
+    }
   });
 });
