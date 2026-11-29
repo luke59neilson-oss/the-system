@@ -94,7 +94,10 @@ export class ContextRegistry {
   report(id: string, report: ContextReport): void {
     const before = this.reports.get(id);
     const isForm = report.record !== undefined;
-    let touched = before?.touched ?? 0;
+    // A form the GM opens (a record, or a new draft) counts at once. Forms that
+    // mount with their page are cleared by the page's own report, which React
+    // runs after its children's.
+    let touched = before?.touched ?? (isForm && report.record !== null ? ++this.clock : 0);
     // Only the GM's own work makes a form current: another record opened in
     // it, or its unsaved values changed. A live update that only re-labels
     // the form (a renamed character, new rules) does not steal the dock.

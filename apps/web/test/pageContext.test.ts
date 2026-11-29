@@ -44,7 +44,6 @@ describe('the page-context registry (MX.2)', () => {
     const reg = new ContextRegistry();
     let calls = 0;
     const stop = reg.subscribe(() => calls++);
-    reg.report('page', { page: 'Library & settings' });
     const ranger = {
       panel: 'Classes',
       record: { kind: 'Class', id: 'ranger', name: 'Ranger' },
@@ -53,7 +52,9 @@ describe('the page-context registry (MX.2)', () => {
     };
     reg.report('class', ranger);
     reg.report('item', { panel: 'Items', record: { kind: 'Item', id: null, name: '' } });
-    // Mounted is not working in it: neither form counts yet.
+    // The page reports after the forms that mount with it (child effects run
+    // first) and clears them: mounted is not working in it.
+    reg.report('page', { page: 'Library & settings' });
     expect(reg.current()).toEqual({ ...EMPTY_CONTEXT, page: 'Library & settings' });
     reg.touch('class');
     expect(reg.current()).toEqual({ page: 'Library & settings', ...ranger });
@@ -85,6 +86,13 @@ describe('the page-context registry (MX.2)', () => {
     expect(reg.current().record?.name).toBe('Ranger');
     reg.remove('class');
     expect(reg.current()).toEqual({ ...EMPTY_CONTEXT, page: 'Session' });
+    // A form the GM opens on the page counts at once; one with no record does not.
+    reg.report('quest', { panel: 'Quests', record: { kind: 'Quest', id: 'q1', name: 'Q' } });
+    expect(reg.current().record?.name).toBe('Q');
+    reg.report('none', { panel: 'Items', record: null });
+    expect(reg.current().record?.name).toBe('Q');
+    reg.remove('quest');
+    reg.remove('none');
     const seen = calls;
     reg.remove('class');
     reg.touch('page');
