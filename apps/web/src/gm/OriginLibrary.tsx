@@ -22,6 +22,8 @@ import {
   type OriginKind,
   pointsCheck,
 } from './originLibraryModel';
+import { useReportContext } from './PageContextReport';
+import { originContext } from './pageContextForms';
 
 const KINDS: readonly OriginKind[] = ['class', 'race', 'profession'];
 
@@ -118,8 +120,14 @@ export function OriginLibrary({ client, state }: { client: LiveClient; state: Ca
     if (saved && !base) setDraft(emptyDraft(kind, rules));
   };
 
+  // MX.2: the Claude dock sees this form, unsaved edits included.
+  const touchContext = useReportContext(originContext(kind, draft, base, rules));
   return (
-    <section className="window origin-library" aria-labelledby="origin-library">
+    <section
+      onFocusCapture={touchContext}
+      className="window origin-library"
+      aria-labelledby="origin-library"
+    >
       <h2 id="origin-library">Classes, races and professions</h2>
       <div className="library-tabs" role="group" aria-label="Library">
         {KINDS.map((k) => (

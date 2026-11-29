@@ -11,6 +11,8 @@ import {
   labelLeaks,
   type EntityDraft,
 } from './bestiaryModel';
+import { useReportContext } from './PageContextReport';
+import { bestiaryContext } from './pageContextForms';
 
 type Outcome = { ok: boolean; text: string } | null;
 
@@ -118,8 +120,10 @@ export function Bestiary({ client, state }: { client: LiveClient; state: Campaig
   const rank = (e: Entity) =>
     e.grade === null || e.level === null ? 'no grade' : `(${e.grade}) lvl ${e.level}`;
 
+  // MX.2: the Claude dock sees this form, unsaved edits included.
+  const touchContext = useReportContext(bestiaryContext(draft, current, state));
   return (
-    <section className="window bestiary" aria-labelledby="bestiary">
+    <section onFocusCapture={touchContext} className="window bestiary" aria-labelledby="bestiary">
       <h2 id="bestiary">Bestiary and NPCs</h2>
       <div className="library-tools">
         <label>

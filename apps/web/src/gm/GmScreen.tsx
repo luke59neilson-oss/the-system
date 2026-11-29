@@ -66,7 +66,9 @@ import { sessionSummary } from './sessionModel';
 import { ConsoleTabs, Place, useConsoleTab } from './ConsoleTabs';
 import { PanelGrid } from './MovablePanels';
 import { NeedsYou } from './NeedsYou';
-import { tabOf } from './tabsModel';
+import { TABS, tabOf } from './tabsModel';
+import { ContextRegistry } from './pageContext';
+import { PageContextProvider, useReportContext } from './PageContextReport';
 
 // MX.1: the Claude dock is its own chunk, loaded only once a campaign is open
 // in the GM console, so the player screens never fetch it.
@@ -261,6 +263,8 @@ function GmConsole({
   const [picked, setPicked] = useState<string[] | null>(null);
   // MU.1: the open tab of the console (remembered on this laptop).
   const [tab, setTab] = useConsoleTab();
+  // MX.2: what each page and form reports for the Claude dock.
+  const [registry] = useState(() => new ContextRegistry());
   // MU.1: a "needs you" link opens its window's tab, then brings it into view.
   const openWindow = useCallback(
     (id: string) => {
@@ -381,216 +385,233 @@ function GmConsole({
 
   if (live.status === 'refused') return <KeyRejected error={live.error} />;
 
+  const pageName =
+    view.kind === 'character'
+      ? `View as ${viewed?.name ?? 'a character'}`
+      : view.kind === 'table'
+        ? 'Table view'
+        : (TABS.find((t) => t.id === tab)?.label ?? tab);
   return (
-    <main className={`gm perspective-${state ? view.kind : 'gm'}`}>
-      <header className="gm-header">
-        <h1>The System · GM</h1>
-        <span className={`status status-${live.status}`} data-testid="connection">
-          {live.status === 'joined'
-            ? 'Connected'
-            : live.status === 'offline'
-              ? 'Reconnecting…'
-              : 'Connecting…'}
-        </span>
-        {state && <SessionChip state={state} />}
-        {state && (
-          <BannersChip client={client} state={state} onOpen={() => openWindow('broadcast')} />
-        )}
-        {state && <PerspectiveBar party={party} current={view} onChange={setWanted} />}
-      </header>
-      {live.status === 'joined' && (
-        <div className="campaign-bar">
-          <CampaignSwitch gmKey={gmKey} stateName={state?.name ?? null} />
-          {onHome && (
-            <CloseCampaign
-              error={closeError}
-              onClose={() => {
-                setCloseError(null);
-                setClosing(true);
-              }}
-            />
+    <PageContextProvider registry={registry}>
+      <PageReport page={pageName} />
+      <main className={`gm perspective-${state ? view.kind : 'gm'}`}>
+        <header className="gm-header">
+          <h1>The System · GM</h1>
+          <span className={`status status-${live.status}`} data-testid="connection">
+            {live.status === 'joined'
+              ? 'Connected'
+              : live.status === 'offline'
+                ? 'Reconnecting…'
+                : 'Connecting…'}
+          </span>
+          {state && <SessionChip state={state} />}
+          {state && (
+            <BannersChip client={client} state={state} onOpen={() => openWindow('broadcast')} />
           )}
-        </div>
-      )}
-      {live.status === 'joined' && state === null && !created && <CreateCampaign client={client} />}
-      {state && (
-        <div className="perspective-body">
-          {/* Kept mounted while viewing as a character so half-filled GM forms survive. */}
-          <div className="gm-pane" hidden={view.kind === 'character'}>
-            <ConsoleTabs tab={tab} onChange={setTab} />
-            <PanelGrid tab={tab}>
-              <Place id="needs-you" tab={tab}>
-                <NeedsYou
-                  state={state}
-                  gmKey={gmKey}
-                  shown={tab === 'home'}
-                  onOpen={openWindow}
-                  onBuildMenu={(characterId, level) => {
-                    setOfferTarget((t) => ({ characterId, level, n: (t?.n ?? 0) + 1 }));
-                    setTab('progression');
-                  }}
-                />
-              </Place>
-              {/* QF.56: the join address and QR come second (DESIGN §9a), above the fold. */}
-              <Place id="join" tab={tab}>
-                <JoinPanel gmKey={gmKey} />
-              </Place>
-              <Place id="party" tab={tab}>
-                <PartyDashboard
-                  client={client}
-                  gmKey={gmKey}
-                  state={state}
-                  onBuildMenu={(characterId, level) => {
-                    setOfferTarget((t) => ({ characterId, level, n: (t?.n ?? 0) + 1 }));
-                    setTab('progression');
-                  }}
-                />
-              </Place>
-              <Place id="create-character" tab={tab}>
-                <CreateCharacter client={client} gmKey={gmKey} state={state} />
-              </Place>
-              <Place id="session" tab={tab}>
-                <SessionPanel client={client} state={state} gmKey={gmKey} />
-              </Place>
-              <Place id="award-xp" tab={tab}>
-                <XpAward client={client} state={state} />
-              </Place>
-              <Place id="listen" tab={tab}>
-                <ListenPanel
-                  gmKey={gmKey}
-                  onPickLine={(text) => setQuickLine((p) => ({ text, n: (p?.n ?? 0) + 1 }))}
-                  characters={state.characterOrder.flatMap((id) => {
-                    const c = state.characters[id];
-                    return c ? [{ id, name: c.name }] : [];
-                  })}
-                />
-              </Place>
-              <Place id="codm" tab={tab}>
-                <CoDmPanel
-                  gmKey={gmKey}
-                  client={client}
-                  state={state}
-                  picked={quickLine}
-                  onGenerated={(c) => setIncoming((cur) => ({ ...c, seq: (cur?.seq ?? 0) + 1 }))}
-                  onLoading={sendLoading}
-                  onLoadingFailed={endLoading}
-                />
-              </Place>
-              <Place id="import" tab={tab}>
-                <ContentImport
-                  client={client}
-                  gmKey={gmKey}
-                  incoming={incoming}
-                  onApproved={approved}
-                />
-              </Place>
-              <Place id="encounter" tab={tab}>
-                <Encounter client={client} state={state} />
-              </Place>
-              <Place id="quest-manager" tab={tab}>
-                <QuestManager client={client} state={state} />
-              </Place>
-              <Place id="broadcast" tab={tab}>
-                <Broadcast client={client} state={state} />
-              </Place>
-              <Place id="shops" tab={tab}>
-                <Shops client={client} state={state} />
-              </Place>
-              <Place id="currency-ledger" tab={tab}>
-                <CurrencyLedger client={client} state={state} />
-              </Place>
-              <Place id="trackers" tab={tab}>
-                <Trackers client={client} state={state} />
-              </Place>
-              <Place id="change-log" tab={tab}>
-                <ChangeLog client={client} gmKey={gmKey} state={state} />
-              </Place>
-              <Place id="feed" tab={tab}>
-                <Feed live={live} state={state} />
-              </Place>
-              <Place id="offer-builder" tab={tab}>
-                <OfferBuilder client={client} gmKey={gmKey} state={state} target={offerTarget} />
-              </Place>
-              <Place id="evolution-builder" tab={tab}>
-                <EvolutionBuilder client={client} gmKey={gmKey} state={state} />
-              </Place>
-              <Place id="practice-capture" tab={tab}>
-                <PracticeCapture client={client} gmKey={gmKey} state={state} />
-              </Place>
-              <Place id="marks-review" tab={tab}>
-                <MarksReview client={client} state={state} />
-              </Place>
-              <Place id="merge-builder" tab={tab}>
-                <MergeBuilder client={client} state={state} />
-              </Place>
-              <Place id="professions" tab={tab}>
-                <Professions client={client} state={state} />
-              </Place>
-              <Place id="track-stats" tab={tab}>
-                <TrackStats client={client} state={state} />
-              </Place>
-              <Place id="skill-text" tab={tab}>
-                <SkillText client={client} state={state} />
-              </Place>
-              <Place id="skill-library" tab={tab}>
-                <SkillLibrary client={client} state={state} />
-              </Place>
-              <Place id="item-library" tab={tab}>
-                <ItemLibrary client={client} state={state} />
-              </Place>
-              <Place id="loot-tables" tab={tab}>
-                <LootTables client={client} state={state} />
-              </Place>
-              <Place id="title-library" tab={tab}>
-                <TitleLibrary client={client} state={state} />
-              </Place>
-              <Place id="origin-library" tab={tab}>
-                <OriginLibrary client={client} state={state} />
-              </Place>
-              <Place id="bestiary" tab={tab}>
-                <Bestiary client={client} state={state} />
-              </Place>
-              <Place id="ideas" tab={tab}>
-                <IdeasBoard client={client} state={state} />
-              </Place>
-              <Place id="reference" tab={tab}>
-                <Reference gmKey={gmKey} />
-              </Place>
-              <Place id="rules-settings" tab={tab}>
-                <RulesSettings client={client} state={state} />
-              </Place>
-              <Place id="codm-settings" tab={tab}>
-                <CoDmSettings gmKey={gmKey} campaignName={state.name} />
-              </Place>
-              <Place id="campaign-backups" tab={tab}>
-                <CampaignBackups
-                  gmKey={gmKey}
-                  campaignName={state.name}
-                  refreshKey={`${state.name}|${state.sessions.length}|${state.currentSession ?? ''}`}
-                />
-              </Place>
-            </PanelGrid>
+          {state && <PerspectiveBar party={party} current={view} onChange={setWanted} />}
+        </header>
+        {live.status === 'joined' && (
+          <div className="campaign-bar">
+            <CampaignSwitch gmKey={gmKey} stateName={state?.name ?? null} />
+            {onHome && (
+              <CloseCampaign
+                error={closeError}
+                onClose={() => {
+                  setCloseError(null);
+                  setClosing(true);
+                }}
+              />
+            )}
           </div>
-          {viewed && (
-            <div className="single-pane">
-              <PlayerPane key={viewed.id} member={viewed} />
+        )}
+        {live.status === 'joined' && state === null && !created && (
+          <CreateCampaign client={client} />
+        )}
+        {state && (
+          <div className="perspective-body">
+            {/* Kept mounted while viewing as a character so half-filled GM forms survive. */}
+            <div className="gm-pane" hidden={view.kind === 'character'}>
+              <ConsoleTabs tab={tab} onChange={setTab} />
+              <PanelGrid tab={tab}>
+                <Place id="needs-you" tab={tab}>
+                  <NeedsYou
+                    state={state}
+                    gmKey={gmKey}
+                    shown={tab === 'home'}
+                    onOpen={openWindow}
+                    onBuildMenu={(characterId, level) => {
+                      setOfferTarget((t) => ({ characterId, level, n: (t?.n ?? 0) + 1 }));
+                      setTab('progression');
+                    }}
+                  />
+                </Place>
+                {/* QF.56: the join address and QR come second (DESIGN §9a), above the fold. */}
+                <Place id="join" tab={tab}>
+                  <JoinPanel gmKey={gmKey} />
+                </Place>
+                <Place id="party" tab={tab}>
+                  <PartyDashboard
+                    client={client}
+                    gmKey={gmKey}
+                    state={state}
+                    onBuildMenu={(characterId, level) => {
+                      setOfferTarget((t) => ({ characterId, level, n: (t?.n ?? 0) + 1 }));
+                      setTab('progression');
+                    }}
+                  />
+                </Place>
+                <Place id="create-character" tab={tab}>
+                  <CreateCharacter client={client} gmKey={gmKey} state={state} />
+                </Place>
+                <Place id="session" tab={tab}>
+                  <SessionPanel client={client} state={state} gmKey={gmKey} />
+                </Place>
+                <Place id="award-xp" tab={tab}>
+                  <XpAward client={client} state={state} />
+                </Place>
+                <Place id="listen" tab={tab}>
+                  <ListenPanel
+                    gmKey={gmKey}
+                    onPickLine={(text) => setQuickLine((p) => ({ text, n: (p?.n ?? 0) + 1 }))}
+                    characters={state.characterOrder.flatMap((id) => {
+                      const c = state.characters[id];
+                      return c ? [{ id, name: c.name }] : [];
+                    })}
+                  />
+                </Place>
+                <Place id="codm" tab={tab}>
+                  <CoDmPanel
+                    gmKey={gmKey}
+                    client={client}
+                    state={state}
+                    picked={quickLine}
+                    onGenerated={(c) => setIncoming((cur) => ({ ...c, seq: (cur?.seq ?? 0) + 1 }))}
+                    onLoading={sendLoading}
+                    onLoadingFailed={endLoading}
+                  />
+                </Place>
+                <Place id="import" tab={tab}>
+                  <ContentImport
+                    client={client}
+                    gmKey={gmKey}
+                    incoming={incoming}
+                    onApproved={approved}
+                  />
+                </Place>
+                <Place id="encounter" tab={tab}>
+                  <Encounter client={client} state={state} />
+                </Place>
+                <Place id="quest-manager" tab={tab}>
+                  <QuestManager client={client} state={state} />
+                </Place>
+                <Place id="broadcast" tab={tab}>
+                  <Broadcast client={client} state={state} />
+                </Place>
+                <Place id="shops" tab={tab}>
+                  <Shops client={client} state={state} />
+                </Place>
+                <Place id="currency-ledger" tab={tab}>
+                  <CurrencyLedger client={client} state={state} />
+                </Place>
+                <Place id="trackers" tab={tab}>
+                  <Trackers client={client} state={state} />
+                </Place>
+                <Place id="change-log" tab={tab}>
+                  <ChangeLog client={client} gmKey={gmKey} state={state} />
+                </Place>
+                <Place id="feed" tab={tab}>
+                  <Feed live={live} state={state} />
+                </Place>
+                <Place id="offer-builder" tab={tab}>
+                  <OfferBuilder client={client} gmKey={gmKey} state={state} target={offerTarget} />
+                </Place>
+                <Place id="evolution-builder" tab={tab}>
+                  <EvolutionBuilder client={client} gmKey={gmKey} state={state} />
+                </Place>
+                <Place id="practice-capture" tab={tab}>
+                  <PracticeCapture client={client} gmKey={gmKey} state={state} />
+                </Place>
+                <Place id="marks-review" tab={tab}>
+                  <MarksReview client={client} state={state} />
+                </Place>
+                <Place id="merge-builder" tab={tab}>
+                  <MergeBuilder client={client} state={state} />
+                </Place>
+                <Place id="professions" tab={tab}>
+                  <Professions client={client} state={state} />
+                </Place>
+                <Place id="track-stats" tab={tab}>
+                  <TrackStats client={client} state={state} />
+                </Place>
+                <Place id="skill-text" tab={tab}>
+                  <SkillText client={client} state={state} />
+                </Place>
+                <Place id="skill-library" tab={tab}>
+                  <SkillLibrary client={client} state={state} />
+                </Place>
+                <Place id="item-library" tab={tab}>
+                  <ItemLibrary client={client} state={state} />
+                </Place>
+                <Place id="loot-tables" tab={tab}>
+                  <LootTables client={client} state={state} />
+                </Place>
+                <Place id="title-library" tab={tab}>
+                  <TitleLibrary client={client} state={state} />
+                </Place>
+                <Place id="origin-library" tab={tab}>
+                  <OriginLibrary client={client} state={state} />
+                </Place>
+                <Place id="bestiary" tab={tab}>
+                  <Bestiary client={client} state={state} />
+                </Place>
+                <Place id="ideas" tab={tab}>
+                  <IdeasBoard client={client} state={state} />
+                </Place>
+                <Place id="reference" tab={tab}>
+                  <Reference gmKey={gmKey} />
+                </Place>
+                <Place id="rules-settings" tab={tab}>
+                  <RulesSettings client={client} state={state} />
+                </Place>
+                <Place id="codm-settings" tab={tab}>
+                  <CoDmSettings gmKey={gmKey} campaignName={state.name} />
+                </Place>
+                <Place id="campaign-backups" tab={tab}>
+                  <CampaignBackups
+                    gmKey={gmKey}
+                    campaignName={state.name}
+                    refreshKey={`${state.name}|${state.sessions.length}|${state.currentSession ?? ''}`}
+                  />
+                </Place>
+              </PanelGrid>
             </div>
-          )}
-          {tableOpened && (
-            <div className="table-side" hidden={view.kind !== 'table'}>
-              <TablePanes party={party} picked={picked} onPick={setPicked} />
-            </div>
-          )}
-        </div>
-      )}
-      {/* MX.1: the Claude dock, on every page of an open campaign (DESIGN §11a). */}
-      {state && (
-        <Suspense fallback={null}>
-          <ClaudeDock gmKey={gmKey} onOpenSettings={() => openWindow('codm-settings')} />
-        </Suspense>
-      )}
-    </main>
+            {viewed && (
+              <div className="single-pane">
+                <PlayerPane key={viewed.id} member={viewed} />
+              </div>
+            )}
+            {tableOpened && (
+              <div className="table-side" hidden={view.kind !== 'table'}>
+                <TablePanes party={party} picked={picked} onPick={setPicked} />
+              </div>
+            )}
+          </div>
+        )}
+        {/* MX.1: the Claude dock, on every page of an open campaign (DESIGN §11a). */}
+        {state && (
+          <Suspense fallback={null}>
+            <ClaudeDock gmKey={gmKey} onOpenSettings={() => openWindow('codm-settings')} />
+          </Suspense>
+        )}
+      </main>
+    </PageContextProvider>
   );
+}
+
+/** MX.2: the page the GM is on, for the Claude dock's "Looking at" line. */
+function PageReport({ page }: { page: string }) {
+  useReportContext({ page });
+  return null;
 }
 
 /** Header reminder of the play session and day (M4.3), visible from every view. */

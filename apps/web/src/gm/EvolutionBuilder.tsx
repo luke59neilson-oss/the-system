@@ -13,6 +13,8 @@ import { nearThreshold } from './evolutionStepsModel';
 import { StepsForm } from './EvolutionSteps';
 import { EvolutionReferenceTable } from './EvolutionReference';
 import { EVOLUTION_REFERENCE_URL, fitReference, type EvolutionReference } from './shapeModel';
+import { useReportContext } from './PageContextReport';
+import { evolutionContext } from './pageContextForms';
 
 export interface TransformDraft {
   skill: string;
@@ -96,8 +98,28 @@ export function EvolutionBuilder({
     character !== undefined && evolutionTarget(state.rules, character)?.trackBudget !== undefined;
   // D305, ME.5: Three steps is the default now that players pick all three.
   const [shape, setShape] = useState<'single' | 'steps'>('steps');
+  // MX.2: the Claude dock sees whose evolution and its shape; the release
+  // form below reports the options it drafts.
+  const touchContext = useReportContext(
+    // In steps mode the steps form below reports the record with its cards;
+    // reporting it here too would shadow that form (MX.2 review round 2).
+    character === undefined || (stepsPossible && shape === 'steps')
+      ? { panel: 'Evolution builder', record: null }
+      : evolutionContext({
+          characterId: character.id,
+          characterName: character.name,
+          currentClass: character.className,
+          shape: stepsPossible ? shape : 'single',
+          options: [],
+          rules: state.rules,
+        }),
+  );
   return (
-    <section className="window evolution-builder" aria-labelledby="evolution-builder">
+    <section
+      className="window evolution-builder"
+      aria-labelledby="evolution-builder"
+      onFocusCapture={touchContext}
+    >
       <h2 id="evolution-builder">Evolutions</h2>
       {near.length > 0 && (
         <ul className="evolution-near" aria-label="Near the threshold">
@@ -351,8 +373,19 @@ function ReleaseForm({
   const setOption = (i: number, patch: Partial<OptionDraft>) =>
     setOptions(options.map((o, j) => (j === i ? { ...o, ...patch } : o)));
 
+  // MX.2: every option drafted here, unsaved until it is offered.
+  const touchContext = useReportContext(
+    evolutionContext({
+      characterId,
+      characterName: character?.name ?? characterId,
+      currentClass: character?.className ?? '',
+      shape: 'single',
+      options,
+      rules,
+    }),
+  );
   return (
-    <form onSubmit={release} aria-label="Evolution release">
+    <form onSubmit={release} aria-label="Evolution release" onFocusCapture={touchContext}>
       {plan.released && (
         <p className="muted" data-testid="evolution-released">
           Released, player choosing: {plan.released.map((n) => `[${n}]`).join(', ')}. Releasing

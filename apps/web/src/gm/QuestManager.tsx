@@ -13,6 +13,8 @@ import {
   signed,
   type QuestDraft,
 } from './questManagerModel';
+import { useReportContext } from './PageContextReport';
+import { questContext } from './pageContextForms';
 
 type Outcome = { ok: boolean; text: string } | null;
 
@@ -146,8 +148,16 @@ export function QuestManager({ client, state }: { client: LiveClient; state: Cam
   };
   const noticeSome = draft.noticeTo !== null;
 
+  // MX.2: the Claude dock sees this form, unsaved edits included.
+  const touchContext = useReportContext(
+    questContext(draft, current ? (loaded ?? current) : null, nameOf),
+  );
   return (
-    <section className="window quest-manager" aria-labelledby="quest-manager">
+    <section
+      onFocusCapture={touchContext}
+      className="window quest-manager"
+      aria-labelledby="quest-manager"
+    >
       <h2 id="quest-manager">Quests</h2>
       <div className="library-tools">
         <span className="muted" data-testid="quest-day">

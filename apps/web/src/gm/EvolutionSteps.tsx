@@ -15,6 +15,8 @@ import {
 } from './evolutionStepsModel';
 import { RerateList, TransformRows, type TransformDraft } from './EvolutionBuilder';
 import { rowLabel, rowsForStep, scaleShape, type EvolutionReference } from './shapeModel';
+import { useReportContext } from './PageContextReport';
+import { evolutionStepsContext } from './pageContextForms';
 
 interface Card extends DraftOption {
   readonly transforms: readonly TransformDraft[];
@@ -191,8 +193,26 @@ export function StepsForm({
   );
   const standing = standingOf(state, characterId);
 
+  // MX.2 (review): the default three-step form reports every card it drafts.
+  const touchContext = useReportContext(
+    evolutionStepsContext({
+      characterId,
+      characterName: character.name,
+      steps: [
+        { label: 'Class', current: character.className, cards: draft.class },
+        { label: 'Profession', current: character.profession ?? '', cards: draft.profession },
+        { label: 'Race', current: character.race, cards: draft.race },
+      ],
+      rules,
+    }),
+  );
   return (
-    <form onSubmit={release} aria-label="Evolution release" className="evolution-steps">
+    <form
+      onSubmit={release}
+      aria-label="Evolution release"
+      className="evolution-steps"
+      onFocusCapture={touchContext}
+    >
       {standing && (
         <aside className="evolution-standing" aria-label="Standing">
           <h3>

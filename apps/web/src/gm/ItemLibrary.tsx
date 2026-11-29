@@ -15,6 +15,8 @@ import {
   wearersOf,
   type ItemDraft,
 } from './itemLibraryModel';
+import { useReportContext } from './PageContextReport';
+import { itemContext } from './pageContextForms';
 
 type Outcome = { ok: boolean; text: string } | null;
 
@@ -97,8 +99,14 @@ export function ItemLibrary({ client, state }: { client: LiveClient; state: Camp
   const adjustable = base ? adjustCommand(characterId, base.id, count, 1) !== null : false;
   const display = rules.stats;
 
+  // MX.2: the Claude dock sees this form, unsaved edits included.
+  const touchContext = useReportContext(itemContext(draft, base ? (loaded ?? base) : null, rules));
   return (
-    <section className="window item-library" aria-labelledby="item-library">
+    <section
+      onFocusCapture={touchContext}
+      className="window item-library"
+      aria-labelledby="item-library"
+    >
       <h2 id="item-library">Item library</h2>
       <div className="library-tools">
         <label>
