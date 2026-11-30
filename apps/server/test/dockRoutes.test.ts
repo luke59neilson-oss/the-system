@@ -3,6 +3,8 @@ import { describe, expect, it } from 'vitest';
 import { AiError, type AiClient, type AiRequest } from '../src/ai/client';
 import {
   buildDockRequest,
+  DOCK_CUT_NOTE,
+  DOCK_MAX_TOKENS,
   DOCK_MESSAGE_MAX,
   DOCK_PAGE_MAX,
   DOCK_PROMPT_START,
@@ -45,6 +47,34 @@ describe('the dock request (MX.2)', () => {
     expect(r.system).toContain('never write skillOffers or evolutions');
     // QF.79: field drafts and fill values come back as plain text.
     expect(r.system).toContain('plain text with no Markdown');
+  });
+
+  it('gives the model the content format and room for several records (MX.A review, D380)', () => {
+    const r = buildDockRequest('Page: Library', 'three bandit NPCs');
+    expect(r.maxTokens).toBe(DOCK_MAX_TOKENS);
+    expect(DOCK_MAX_TOKENS).toBeGreaterThanOrEqual(4000);
+    // The schema itself, not just the section names: strict keys the model must use.
+    expect(r.system).toContain('Content-format JSON Schema:');
+    expect(r.system).toContain('"additionalProperties":false');
+    expect(r.system).toContain('"bestiary"');
+  });
+
+  it('an answer cut at its output cap says so (MX.A review, D380)', async () => {
+    const client = {
+      complete: () =>
+        Promise.resolve({
+          text: '```json\n{"format": "the-system/con',
+          model: 'm',
+          usage: { inputTokens: 1, outputTokens: 1 },
+          stopReason: 'max_tokens',
+        }),
+    } as unknown as AiClient;
+    const res = await app(client).inject({
+      method: 'POST',
+      url: '/api/gm/ai/dock',
+      payload: { page: 'Page: Library', message: 'forty NPCs' },
+    });
+    expect(res.json().text).toBe('```json\n{"format": "the-system/con' + DOCK_CUT_NOTE);
   });
 
   it('the route sends what the browser reported and answers with the text', async () => {

@@ -3,6 +3,7 @@ import path from 'node:path';
 import { expect, test } from './helpers/test';
 import { openWindow } from './helpers/gmTabs';
 import { startBuiltServer, type RunningServer } from './helpers/server';
+import { CANARY_ARCHER, gmCommand } from './helpers/gmCommand';
 
 // MX.5 (DESIGN §11a "Insert" and "Fill this form", D364, D365): Insert a
 // drafted description into the class form, Undo, Insert again, Save; fill a
@@ -42,7 +43,9 @@ test('Insert into a field and Fill a form, with Undo; Save stays the GM’s', as
   const phone = await browser.newPage({ viewport: { width: 390, height: 844 } });
   const seen: string[] = [];
   phone.on('websocket', (ws) => ws.on('framereceived', (f) => seen.push(String(f.payload))));
-  await phone.goto(`${server.url}/play`);
+  await gmCommand(gm, GM_KEY, CANARY_ARCHER);
+  await phone.goto(`${server.url}/play/jake`);
+  await expect(phone.getByTestId('connection')).toHaveText('Connected');
 
   // The class form: open Archer.
   const lib = gm.locator('section[aria-labelledby="origin-library"]');
@@ -132,7 +135,18 @@ test('Insert into a field and Fill a form, with Undo; Save stays the GM’s', as
   await expect(form.getByLabel('Notes (GM only)')).toHaveValue('Keep this note');
   await expect(form.getByLabel('Level')).toHaveValue('7');
 
+  // MX.A review (D382): the item form takes a draft too (never saved by the dock).
+  const items = gm.locator('section[aria-labelledby="item-library"]');
+  await openWindow(gm, 'item-library');
+  await items.getByLabel(/^Description/).click();
+  await expect(dock.getByTestId('claude-dock-looking')).toContainText('Item');
+  await dock.getByTestId('claude-dock-message').fill('DESCRIBE this item for the reef');
+  await dock.getByRole('button', { name: 'Ask', exact: true }).click();
+  await dock.getByRole('button', { name: 'Insert into Description' }).click();
+  await expect(items.getByLabel(/^Description/)).toHaveValue(DRAFT);
+
   // Canary: nothing the dock wrote reached a player before it was shared.
+  expect(seen.length).toBeGreaterThan(0);
   const all = seen.join('\n') + (await phone.content());
   expect(all).not.toContain('Owes the ferryman');
   expect(all).not.toContain('Reef archers who loose');

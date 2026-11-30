@@ -178,6 +178,9 @@ export function proposalFor(
   if (fields.length === 0) return { kind: 'none' };
   const fill = parseFill(answer, fields);
   if (fill !== null) return fill.length === 0 ? { kind: 'none' } : { kind: 'fill', changes: fill };
+  // MX.A review (D380): an answer holding a code fence (a content file, or one
+  // cut off part-way) is not field text, so it offers no Insert.
+  if (answer.includes('```')) return { kind: 'none' };
   const text = stripMarkdown(answerText(answer));
   const field = insertTarget(question, fields);
   if (text === '' || !field) return { kind: 'none' };

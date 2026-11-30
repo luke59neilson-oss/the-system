@@ -36,4 +36,22 @@ describe('characterChangeRefusal (MX.6: never a character’s numbers)', () => {
       expect(characterChangeRefusal(q, names), q).not.toBeNull();
     }
   });
+  it('lets prep questions that only mention a character through (MX.A review, D381)', () => {
+    for (const q of [
+      'What should I give Jake at level 10?',
+      'Take a look at Jake’s inventory and suggest loot he would want',
+      'Summarise Jake’s stats and add some plot hooks',
+      'Write a rival for Jake who can reduce his mana',
+    ]) {
+      expect(characterChangeRefusal(q, names), q).toBeNull();
+    }
+    expect(
+      characterChangeRefusal('Will the party level up after this quest? Add pacing advice', [
+        'Will',
+      ]),
+    ).toBeNull();
+    for (const q of ['Can you give Jake 500 XP?', 'Write the scene, then set Jake’s level to 3']) {
+      expect(characterChangeRefusal(q, names), q).not.toBeNull();
+    }
+  });
 });

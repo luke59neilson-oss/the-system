@@ -9,7 +9,13 @@ import { existsSync } from 'node:fs';
 import path from 'node:path';
 import { PassThrough } from 'node:stream';
 import type { FastifyInstance } from 'fastify';
-import { updateChangeLog, type CampaignState, type ChangeLogCache } from '@the-system/engine';
+import {
+  contentJsonSchema,
+  updateChangeLog,
+  type CampaignState,
+  type ChangeLogCache,
+} from '@the-system/engine';
+import { GENERATE_MAX_TOKENS } from './generate';
 import { z } from 'zod';
 import { AiError, SpendCounter, costOf, counted, type AiClient, type AiRequest } from './client';
 import {
@@ -153,6 +159,16 @@ export function readDockModel(dir: string | undefined): string | null {
   return typeof m === 'string' && modelId.safeParse(m).success ? m : null;
 }
 
+/**
+ * MX.A review (D380): room for a content file of several records (the co-DM's
+ * generation cap); an answer cut at it says so instead of offering torn JSON.
+ */
+export const DOCK_MAX_TOKENS = GENERATE_MAX_TOKENS;
+export const DOCK_CUT_NOTE =
+  '\n\n(Claude ran out of room and this answer was cut off. Ask for fewer records at a time.)';
+const whole = (answer: { text: string; stopReason?: string }): string =>
+  answer.stopReason === 'max_tokens' ? answer.text + DOCK_CUT_NOTE : answer.text;
+
 export function buildDockRequest(
   page: string,
   message: string,
@@ -186,9 +202,12 @@ export function buildDockRequest(
       'a content file {"format": "the-system/content", "version": 1, ...} using only the sections ' +
       'skills, items, titles, bestiary, quests, regions, shops, gmNotes (lore notes too) and ' +
       'ideas (story ideas: text, kind, tags), classes, races, professions (see the content format) and ' +
-      'encounters (title, body, tags). Never change a ' +
+      'encounters (title, body, tags). Use only the keys in the content-format JSON Schema below ' +
+      '(unknown keys are errors; ids such as rarities, stats, slots and grades are lower-case rules ' +
+      'ids, grades G–A). Never change a ' +
       "character's XP, levels, stats, pools or inventory, and never write skillOffers or evolutions: " +
-      'those stay the GM’s.',
+      'those stay the GM’s.\n\nContent-format JSON Schema:\n' +
+      JSON.stringify(contentJsonSchema()),
     // MX.4: earlier turns of the thread first; the page block goes only with
     // the new question (it is what the GM is looking at now).
     messages: [
@@ -198,7 +217,7 @@ export function buildDockRequest(
         content: `${DOCK_PROMPT_START}\n\nWhat the GM is looking at:\n${page}\n\nThe GM asks:\n${message}`,
       },
     ],
-    maxTokens: 1024,
+    maxTokens: DOCK_MAX_TOKENS,
   };
 }
 
@@ -603,13 +622,14 @@ export function registerDockRoutes(
         try {
           const answer = await ask({});
           const cost = costOf(answer.model, answer.usage);
+          const text = whole(answer);
           return {
-            text: answer.text,
+            text,
             // MX.3: this message's cost, and the dock's line on the spend counter.
             cost,
             dock: dockSpend.snapshot(),
             status: options.status(),
-            ...keep(answer.text, cost),
+            ...keep(text, cost),
           };
         } catch (e) {
           return reply.code(502).send({ error: failure(e), status: options.status() });
@@ -638,13 +658,14 @@ export function registerDockRoutes(
             },
           });
           const cost = costOf(answer.model, answer.usage);
+          const text = whole(answer);
           send({
             type: 'done',
-            text: answer.text,
+            text,
             cost,
             dock: dockSpend.snapshot(),
             status: options.status(),
-            ...keep(answer.text, cost),
+            ...keep(text, cost),
           });
         } catch (e) {
           // D363: stopped part-way (the GM pressed Stop or moved on, or the

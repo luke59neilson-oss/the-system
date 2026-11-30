@@ -100,7 +100,11 @@ export function ItemLibrary({ client, state }: { client: LiveClient; state: Camp
   const display = rules.stats;
 
   // MX.2: the Claude dock sees this form, unsaved edits included.
-  const touchContext = useReportContext(itemContext(draft, base ? (loaded ?? base) : null, rules));
+  // MX.A review (D382): the dock may put text into the unsaved name and description.
+  const touchContext = useReportContext(itemContext(draft, base ? (loaded ?? base) : null, rules), {
+    keys: ['name', 'description'],
+    write: (values) => setDraft((d) => ({ ...d, ...values })),
+  });
   return (
     <section
       onFocusCapture={touchContext}

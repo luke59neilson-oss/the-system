@@ -71,6 +71,11 @@ describe('matching a draft to the form (MX.5)', () => {
     expect(insertTarget('x', [{ key: 'name', label: 'Name', value: '' }])).toBeNull();
   });
 
+  it('a fenced or torn content file is not field text (MX.A review, D380)', () => {
+    const torn = 'Here they are.\n\n```json\n{"format": "the-system/content", "bestiary": [{"na';
+    expect(proposalFor('Describe three bandits', torn, classForm)).toEqual({ kind: 'none' });
+  });
+
   it('proposes Insert, Fill or nothing', () => {
     expect(proposalFor('Describe it', 'Tide archers.', classForm)).toEqual({
       kind: 'insert',

@@ -149,8 +149,10 @@ export function QuestManager({ client, state }: { client: LiveClient; state: Cam
   const noticeSome = draft.noticeTo !== null;
 
   // MX.2: the Claude dock sees this form, unsaved edits included.
+  // MX.A review (D382): the dock may put text into the unsaved title and text.
   const touchContext = useReportContext(
     questContext(draft, current ? (loaded ?? current) : null, nameOf),
+    { keys: ['title', 'text'], write: (values) => setDraft((d) => ({ ...d, ...values })) },
   );
   return (
     <section

@@ -1,9 +1,9 @@
 import { mkdirSync } from 'node:fs';
 import path from 'node:path';
-import type { Page } from '@playwright/test';
 import { expect, test } from './helpers/test';
 import { openWindow } from './helpers/gmTabs';
 import { startBuiltServer, type RunningServer } from './helpers/server';
+import { gmCommand } from './helpers/gmCommand';
 
 // MX.6 (DESIGN §11a "Create records", D369): the dock drafts three bandit
 // NPCs in the content format; Preview opens them in Import content, where the
@@ -23,29 +23,6 @@ test.afterEach(async () => {
   server = null;
 });
 
-async function gmCommand(gm: Page, command: Record<string, unknown>): Promise<void> {
-  const result = await gm.evaluate(
-    ({ key, command }) =>
-      new Promise<string>((resolve) => {
-        const ws = new WebSocket(
-          `ws://${(globalThis as unknown as { location: { host: string } }).location.host}/ws`,
-        );
-        ws.onmessage = (e) => {
-          const m = JSON.parse(String(e.data)) as { type: string; ok?: boolean; error?: string };
-          if (m.type === 'hello') ws.send(JSON.stringify({ type: 'join', role: 'gm', gmKey: key }));
-          if (m.type === 'joined')
-            ws.send(JSON.stringify({ type: 'command', requestId: 'x', command }));
-          if (m.type === 'result') {
-            ws.close();
-            resolve(m.ok ? 'ok' : (m.error ?? 'refused'));
-          }
-        };
-      }),
-    { key: GM_KEY, command },
-  );
-  expect(result).toBe('ok');
-}
-
 test('the dock drafts NPCs; Preview, rule checks, Apply creates them; XP changes refused', async ({
   browser,
 }) => {
@@ -59,7 +36,7 @@ test('the dock drafts NPCs; Preview, rule checks, Apply creates them; XP changes
   await gm.getByLabel('Campaign name').fill('Ferryhold');
   await gm.getByRole('button', { name: 'Create campaign' }).click();
   await expect(gm.getByTestId('connection')).toHaveText('Connected');
-  await gmCommand(gm, {
+  await gmCommand(gm, GM_KEY, {
     type: 'character.create',
     id: 'jake',
     name: 'Jake',
@@ -80,7 +57,8 @@ test('the dock drafts NPCs; Preview, rule checks, Apply creates them; XP changes
   const phone = await browser.newPage({ viewport: { width: 390, height: 844 } });
   const seen: string[] = [];
   phone.on('websocket', (ws) => ws.on('framereceived', (f) => seen.push(String(f.payload))));
-  await phone.goto(`${server.url}/play`);
+  await phone.goto(`${server.url}/play/jake`);
+  await expect(phone.getByTestId('connection')).toHaveText('Connected');
 
   await gm.getByTestId('claude-dock-tab').click();
   const dock = gm.getByTestId('claude-dock');
@@ -140,6 +118,7 @@ test('the dock drafts NPCs; Preview, rule checks, Apply creates them; XP changes
   await gm.screenshot({ path: path.join(shots, 'bestiary-created-1366x768.png') });
 
   // Canary: nothing the dock drafted reached a player.
+  expect(seen.length).toBeGreaterThan(0);
   const all = seen.join('\n') + (await phone.content());
   expect(all).not.toContain('Marrow Fen');
   expect(all).not.toContain('works the ferry crossing');

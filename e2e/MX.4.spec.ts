@@ -3,6 +3,7 @@ import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { expect, test } from './helpers/test';
 import { startBuiltServer, type RunningServer } from './helpers/server';
+import { CANARY_ARCHER, gmCommand } from './helpers/gmCommand';
 
 // MX.4 (DESIGN §11a "Chat"): ask and watch the answer stream in, an error
 // with Retry, a new chat, rename, delete; restart the app and the threads are
@@ -45,7 +46,9 @@ test('dock chat: streamed answers, threads, Retry, kept across a restart', async
   const phone = await browser.newPage({ viewport: { width: 390, height: 844 } });
   const seen: string[] = [];
   phone.on('websocket', (ws) => ws.on('framereceived', (f) => seen.push(String(f.payload))));
-  await phone.goto(`${server.url}/play`);
+  await gmCommand(gm, GM_KEY, CANARY_ARCHER);
+  await phone.goto(`${server.url}/play/jake`);
+  await expect(phone.getByTestId('connection')).toHaveText('Connected');
 
   await gm.getByTestId('claude-dock-tab').click();
   const dock = gm.getByTestId('claude-dock');
@@ -146,6 +149,7 @@ test('dock chat: streamed answers, threads, Retry, kept across a restart', async
   await gm.screenshot({ path: path.join(shots, 'chat-after-restart-1366x768.png') });
 
   // Canary: nothing from the chats in any player frame or page.
+  expect(seen.length).toBeGreaterThan(0);
   const all = seen.join('\n') + (await phone.content());
   expect(all).not.toContain(SECRET);
   expect(all).not.toContain('bandits');

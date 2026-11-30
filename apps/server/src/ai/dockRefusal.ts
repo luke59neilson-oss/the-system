@@ -31,11 +31,28 @@ export function characterChangeRefusal(
   );
   if (named === undefined) return null;
   if (!NUMBERS.test(question) || !CHANGE.test(question)) return null;
+  if (!asksToChange(question, named.trim())) return null;
   if (CREATE_REQUEST.test(question)) return null;
   return (
     `The dock can’t change ${named}’s XP, levels, stats, pools or inventory: ` +
     'those changes stay yours to make in the console, where each one is logged.'
   );
+}
+
+/**
+ * MX.A review (D381): only a request aimed at the character counts: a change
+ * verb opening a clause ("Give Jake…", "Can you set Jake’s…", "…and raise
+ * Jake’s…") with the character as its object, directly or through to, from,
+ * for, off or out of ("Add 5 levels to Jake’s class"). "What should I give
+ * Jake at level 10?", "Take a look at Jake’s inventory and suggest loot" or a
+ * question that merely mentions a character named Will goes to the model,
+ * which has no way to change a character anyway.
+ */
+function asksToChange(question: string, name: string): boolean {
+  const verb = CHANGE.source.replace(/^\\b/u, '').replace(/\\b$/u, '');
+  const clause = String.raw`(?:^|[.!?:;,]\s*|\b(?:please|can you|could you|would you|will you|and|then|now|also|go ahead and)\s+)`;
+  const object = String.raw`(?:\s+|\s+(?:[\w'’-]+\s+){0,5}?(?:to|from|for|off|out of)\s+)`;
+  return new RegExp(`${clause}${verb}${object}${escapeRe(name)}\\b`, 'iu').test(question);
 }
 
 const escapeRe = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/gu, '\\$&');
