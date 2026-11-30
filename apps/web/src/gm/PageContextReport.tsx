@@ -1,8 +1,10 @@
 import {
   createContext,
   useContext,
+  useCallback,
   useEffect,
   useId,
+  useRef,
   useSyncExternalStore,
   type ReactNode,
 } from 'react';
@@ -10,6 +12,7 @@ import {
   ContextRegistry,
   EMPTY_CONTEXT,
   type ContextReport,
+  type FormWriter,
   type PageContext,
 } from './pageContext';
 
@@ -41,14 +44,31 @@ export function PageContextProvider({
  * the form's root (`onFocusCapture`), so focusing any of its fields makes it
  * the form the dock is looking at. Outside a provider it does nothing.
  */
-export function useReportContext(report: ContextReport): () => void {
+export function useReportContext(report: ContextReport, writer?: FormWriter): () => void {
   const registry = useContext(Registry);
   const id = useId();
   const shown = useContext(WindowShown);
   const key = JSON.stringify(report);
+  // MX.5 (D364): the form's writer; the latest closure, under a stable wrapper.
+  const write = useRef(writer?.write);
+  useEffect(() => {
+    write.current = writer?.write;
+  });
+  const writerKeys = writer ? JSON.stringify(writer.keys) : null;
   useEffect(() => {
     registry?.report(id, JSON.parse(key) as ContextReport, shown);
   }, [registry, id, key, shown]);
+  useEffect(() => {
+    registry?.setWriter(
+      id,
+      writerKeys === null
+        ? null
+        : {
+            keys: JSON.parse(writerKeys) as string[],
+            write: (values) => write.current?.(values),
+          },
+    );
+  }, [registry, id, writerKeys]);
   useEffect(() => () => registry?.remove(id), [registry, id]);
   return () => registry?.touch(id);
 }
@@ -60,4 +80,13 @@ export function usePageContext(): PageContext {
     (l) => registry?.subscribe(l) ?? (() => undefined),
     () => registry?.current() ?? EMPTY_CONTEXT,
   );
+}
+
+/** MX.5: writes values into a form's unsaved draft (false when it is gone). */
+export function useContextWriter(): (
+  formId: string,
+  values: Readonly<Record<string, string>>,
+) => boolean {
+  const registry = useContext(Registry);
+  return useCallback((formId, values) => registry?.write(formId, values) ?? false, [registry]);
 }

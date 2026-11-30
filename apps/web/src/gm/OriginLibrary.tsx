@@ -121,7 +121,11 @@ export function OriginLibrary({ client, state }: { client: LiveClient; state: Ca
   };
 
   // MX.2: the Claude dock sees this form, unsaved edits included.
-  const touchContext = useReportContext(originContext(kind, draft, base, rules));
+  // MX.5 (D364): the dock may put text into the unsaved name and description.
+  const touchContext = useReportContext(originContext(kind, draft, base, rules), {
+    keys: ['name', 'description'],
+    write: (values) => setDraft((d) => ({ ...d, ...values })),
+  });
   return (
     <section
       onFocusCapture={touchContext}

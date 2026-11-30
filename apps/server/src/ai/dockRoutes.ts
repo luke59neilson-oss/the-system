@@ -166,7 +166,14 @@ export function buildDockRequest(
     system:
       'You are Claude, helping a game master prepare a LitRPG tabletop campaign in the GM app. ' +
       'Answer the GM directly. Fields marked [unsaved] hold what the GM has typed but not saved yet; ' +
-      'treat them as the current values.',
+      'treat them as the current values. ' +
+      // MX.5 (D365): how a fill or a field draft comes back, so the dock can
+      // offer Fill this form or Insert into <field>.
+      'When the GM asks you to fill in or revise the open form, write one short sentence and then ' +
+      'one fenced json block {"fill": {"<field label>": "<new text>"}} using only the fields listed ' +
+      'under "Fields Claude can fill", leaving out fields you would not change. When the GM asks ' +
+      'for text for one field, answer with just that text, ready to paste. Nothing you write is ' +
+      'saved until the GM saves the form.',
     // MX.4: earlier turns of the thread first; the page block goes only with
     // the new question (it is what the GM is looking at now).
     messages: [

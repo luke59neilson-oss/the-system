@@ -1,0 +1,156 @@
+// MX.5 (DESIGN §11a "Insert" and "Fill this form", D364, D365): how a dock
+// answer turns into Insert into <field> or a Fill list for the open form.
+// Pure, so it is unit-tested without a browser. Nothing here saves: values
+// go into the form's unsaved draft and Save stays the GM's.
+
+/** A field of the open form the dock may write into. */
+export interface DraftField {
+  readonly key: string;
+  readonly label: string;
+  /** The value in the form now (unsaved edits included). */
+  readonly value: string;
+}
+
+/** One proposed change in a Fill list. */
+export interface FillChange {
+  readonly key: string;
+  readonly label: string;
+  readonly before: string;
+  readonly after: string;
+}
+
+export type Proposal =
+  | { readonly kind: 'none' }
+  | { readonly kind: 'insert'; readonly field: DraftField; readonly text: string }
+  | { readonly kind: 'fill'; readonly changes: readonly FillChange[] };
+
+/** Fields that hold long text: Insert offers Append there as well as Replace. */
+export const LONG_FIELD = /description|notes|text|summary|details|lore|ideas|hook/iu;
+
+export const isLong = (f: { key: string; label: string }): boolean =>
+  LONG_FIELD.test(f.key) || LONG_FIELD.test(f.label);
+
+const FENCE = /```(?:json)?\s*\n([\s\S]*?)```/u;
+
+const norm = (s: string) =>
+  s
+    .toLowerCase()
+    .replace(/\(.*?\)/gu, '')
+    .replace(/[^a-z0-9]+/gu, ' ')
+    .trim();
+
+/** Finds the field a name refers to: its key or its label, ignoring case and asides. */
+export function matchField(fields: readonly DraftField[], name: string): DraftField | null {
+  const n = norm(name);
+  if (n === '') return null;
+  return fields.find((f) => norm(f.key) === n) ?? fields.find((f) => norm(f.label) === n) ?? null;
+}
+
+/** The answer with its fill block taken out (the text Insert offers). */
+export function answerText(answer: string): string {
+  return answer.replace(FENCE, '').trim();
+}
+
+/** What the dock shows of an answer: a fill block is shown as the Fill list instead. */
+export function displayAnswer(answer: string): string {
+  const m = FENCE.exec(answer);
+  if (!m || !/"fill"\s*:/u.test(m[1]!)) return answer;
+  const rest = answerText(answer);
+  return rest === '' ? 'Proposed changes for this form:' : rest;
+}
+
+/**
+ * The fill block of an answer, `{"fill": {"<field>": "<value>"}}` in a fenced
+ * JSON block, matched to the form's fields. Unknown fields, non-text values
+ * and values equal to what the form holds are dropped. Null when the answer
+ * has no fill block.
+ */
+export function parseFill(
+  answer: string,
+  fields: readonly DraftField[],
+): readonly FillChange[] | null {
+  const m = FENCE.exec(answer);
+  if (!m) return null;
+  let parsed: unknown;
+  try {
+    parsed = JSON.parse(m[1]!);
+  } catch {
+    return null;
+  }
+  const fill = (parsed as { fill?: unknown } | null)?.fill;
+  if (fill === null || typeof fill !== 'object' || Array.isArray(fill)) return null;
+  const out: FillChange[] = [];
+  for (const [name, raw] of Object.entries(fill as Record<string, unknown>)) {
+    if (typeof raw !== 'string' && typeof raw !== 'number') continue;
+    const field = matchField(fields, name);
+    if (!field || out.some((c) => c.key === field.key)) continue;
+    const after = String(raw).trim();
+    if (after === field.value) continue;
+    out.push({ key: field.key, label: field.label, before: field.value, after });
+  }
+  return out;
+}
+
+/**
+ * The field a plain answer is for: the one the question names (longest label
+ * first, so "Identify text" wins over "text"), else the form's first long
+ * text field. Null when the form has none.
+ */
+export function insertTarget(question: string, fields: readonly DraftField[]): DraftField | null {
+  const q = ` ${norm(question)} `;
+  const named = [...fields]
+    .sort((a, b) => norm(b.label).length - norm(a.label).length)
+    .find((f) => norm(f.label) !== '' && q.includes(` ${norm(f.label)} `));
+  return named ?? fields.find(isLong) ?? null;
+}
+
+/** What the dock offers under an answer, for the open form's writable fields. */
+export function proposalFor(
+  question: string,
+  answer: string,
+  fields: readonly DraftField[],
+): Proposal {
+  if (fields.length === 0) return { kind: 'none' };
+  const fill = parseFill(answer, fields);
+  if (fill !== null) return fill.length === 0 ? { kind: 'none' } : { kind: 'fill', changes: fill };
+  const text = answerText(answer);
+  const field = insertTarget(question, fields);
+  if (text === '' || !field) return { kind: 'none' };
+  return { kind: 'insert', field, text };
+}
+
+/** The value after Insert: replace, or append under what is there. */
+export function inserted(before: string, text: string, mode: 'replace' | 'append'): string {
+  if (mode === 'replace' || before.trim() === '') return text;
+  return `${before.replace(/\s+$/u, '')}\n\n${text}`;
+}
+
+/** The values Apply writes: the ticked changes only. */
+export function applied(
+  changes: readonly FillChange[],
+  unticked: ReadonlySet<string>,
+): Record<string, string> {
+  return Object.fromEntries(
+    changes.filter((c) => !unticked.has(c.key)).map((c) => [c.key, c.after]),
+  );
+}
+
+/**
+ * What Undo writes back: each field's value from before the dock wrote it.
+ * Keys the GM has changed since (the form no longer holds what the dock put
+ * there) are left alone, so Undo never throws away the GM's own typing.
+ */
+export function undoValues(
+  wrote: Readonly<Record<string, string>>,
+  before: Readonly<Record<string, string>>,
+  now: readonly DraftField[],
+): { values: Record<string, string>; skipped: string[] } {
+  const values: Record<string, string> = {};
+  const skipped: string[] = [];
+  for (const [key, value] of Object.entries(wrote)) {
+    const field = now.find((f) => f.key === key);
+    if (field && field.value === value) values[key] = before[key] ?? '';
+    else skipped.push(field?.label ?? key);
+  }
+  return { values, skipped };
+}

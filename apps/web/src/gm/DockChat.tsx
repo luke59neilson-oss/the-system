@@ -12,6 +12,8 @@ import {
   type ChatEvent,
   type ChatView,
 } from './dockChatModel';
+import { DockDraft } from './DockDraft';
+import { displayAnswer } from './dockDraftModel';
 import { describeContext, type PageContext } from './pageContext';
 import { splitLines } from './quickModel';
 import { dockCostLine, type Spend } from './spend';
@@ -342,9 +344,21 @@ export function DockChat({ gmKey, context }: { gmKey: string; context: PageConte
                 i === lastAnswer && view.pending === null ? 'claude-dock-answer' : undefined
               }
             >
-              {m.text}
+              {m.role === 'assistant' ? displayAnswer(m.text) : m.text}
             </p>
             {m.stopped && <p className="muted claude-dock-stopped">Stopped before the end.</p>}
+            {m.role === 'assistant' &&
+              i === lastAnswer &&
+              view.pending === null &&
+              !m.stopped &&
+              view.messages[i - 1]?.role === 'user' && (
+                <DockDraft
+                  key={`${i}:${m.text}`}
+                  question={view.messages[i - 1]!.text}
+                  answer={m.text}
+                  context={context}
+                />
+              )}
             {m.costLine && i === lastAnswer && (
               <p className="claude-dock-cost" data-testid="claude-dock-cost">
                 {m.costLine}

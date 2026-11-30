@@ -1,0 +1,157 @@
+import { describe, expect, it } from 'vitest';
+import {
+  applied,
+  displayAnswer,
+  inserted,
+  insertTarget,
+  matchField,
+  parseFill,
+  proposalFor,
+  undoValues,
+  type DraftField,
+} from '../src/gm/dockDraftModel';
+import { ContextRegistry, describeContext } from '../src/gm/pageContext';
+
+// MX.5 (DESIGN §11a "Insert" and "Fill this form", D364, D365).
+const classForm: DraftField[] = [
+  { key: 'name', label: 'Name', value: 'Archer' },
+  { key: 'description', label: 'Description', value: 'Old text' },
+];
+const npcForm: DraftField[] = [
+  { key: 'name', label: 'Name', value: '' },
+  { key: 'label', label: 'Player label', value: '' },
+  { key: 'level', label: 'Level', value: '3' },
+  { key: 'text', label: 'Identify text', value: '' },
+  { key: 'notes', label: 'GM notes', value: 'keep' },
+];
+const fence = (o: unknown) => `Here you go.\n\n\`\`\`json\n${JSON.stringify(o)}\n\`\`\``;
+
+describe('matching a draft to the form (MX.5)', () => {
+  it('matches fields by key or label, ignoring case, punctuation and asides', () => {
+    expect(matchField(npcForm, 'player label')?.key).toBe('label');
+    expect(matchField(npcForm, 'GM Notes')?.key).toBe('notes');
+    expect(matchField(npcForm, 'notes')?.key).toBe('notes');
+    expect(matchField(classForm, 'Description (GM only for now)')?.key).toBe('description');
+    expect(matchField(npcForm, 'Stats')).toBeNull();
+    expect(matchField(npcForm, '  ')).toBeNull();
+  });
+
+  it('reads a fill block: unknown fields, non-text and unchanged values drop out', () => {
+    const fill = parseFill(
+      fence({
+        fill: {
+          Name: 'Marrow Fen',
+          'Player label': 'Hooded bandit',
+          Level: 3,
+          Stats: 'STR 9',
+          'GM notes': { nested: true },
+          name: 'Second name ignored',
+        },
+      }),
+      npcForm,
+    );
+    expect(fill).toEqual([
+      { key: 'name', label: 'Name', before: '', after: 'Marrow Fen' },
+      { key: 'label', label: 'Player label', before: '', after: 'Hooded bandit' },
+    ]);
+    expect(parseFill('no block here', npcForm)).toBeNull();
+    expect(parseFill('```json\n{not json\n```', npcForm)).toBeNull();
+    expect(parseFill(fence({ fill: ['a'] }), npcForm)).toBeNull();
+  });
+
+  it('a plain answer is for the field the question names, else the first long text field', () => {
+    expect(insertTarget('Write a description', classForm)?.key).toBe('description');
+    expect(insertTarget('A better name please', classForm)?.key).toBe('name');
+    expect(insertTarget('Write the identify text', npcForm)?.key).toBe('text');
+    expect(insertTarget('Something', npcForm)?.key).toBe('text');
+    expect(insertTarget('x', [{ key: 'name', label: 'Name', value: '' }])).toBeNull();
+  });
+
+  it('proposes Insert, Fill or nothing', () => {
+    expect(proposalFor('Describe it', 'Tide archers.', classForm)).toEqual({
+      kind: 'insert',
+      field: classForm[1],
+      text: 'Tide archers.',
+    });
+    const fill = proposalFor('fill it', fence({ fill: { Name: 'Rook' } }), npcForm);
+    expect(fill.kind).toBe('fill');
+    expect(proposalFor('fill it', fence({ fill: { Level: '3' } }), npcForm)).toEqual({
+      kind: 'none',
+    });
+    expect(proposalFor('x', 'text', [])).toEqual({ kind: 'none' });
+    expect(proposalFor('x', '   ', classForm)).toEqual({ kind: 'none' });
+  });
+
+  it('shows a fill answer without its block; other code blocks stay', () => {
+    expect(displayAnswer(fence({ fill: { Name: 'R' } }))).toBe('Here you go.');
+    expect(displayAnswer('```json\n{"fill":{}}\n```')).toBe('Proposed changes for this form:');
+    expect(displayAnswer('```json\n{"a":1}\n```')).toBe('```json\n{"a":1}\n```');
+  });
+});
+
+describe('insert, apply and undo (MX.5)', () => {
+  it('replaces or appends', () => {
+    expect(inserted('Old', 'New', 'replace')).toBe('New');
+    expect(inserted('Old  \n', 'New', 'append')).toBe('Old\n\nNew');
+    expect(inserted('  ', 'New', 'append')).toBe('New');
+  });
+
+  it('applies only the ticked changes', () => {
+    const changes = parseFill(
+      fence({ fill: { Name: 'A', 'Player label': 'B', 'GM notes': 'C' } }),
+      npcForm,
+    )!;
+    expect(applied(changes, new Set(['label']))).toEqual({ name: 'A', notes: 'C' });
+  });
+
+  it('undo puts back what was there, but leaves fields the GM changed since', () => {
+    const wrote = { name: 'A', notes: 'C' };
+    const before = { name: '', notes: 'keep' };
+    const now: DraftField[] = [
+      { key: 'name', label: 'Name', value: 'A' },
+      { key: 'notes', label: 'GM notes', value: 'C, edited by the GM' },
+    ];
+    expect(undoValues(wrote, before, now)).toEqual({
+      values: { name: '' },
+      skipped: ['GM notes'],
+    });
+    expect(undoValues(wrote, before, [])).toEqual({ values: {}, skipped: ['name', 'notes'] });
+  });
+});
+
+describe('the registry lets the dock write into the current form only (MX.5)', () => {
+  it('writes only accepted keys into a mounted form, and lists the fillable fields', () => {
+    const reg = new ContextRegistry();
+    const got: Record<string, string>[] = [];
+    reg.report('page', { page: 'Library & settings' });
+    reg.report('form', {
+      record: { kind: 'Class', id: 'c1', name: 'Archer' },
+      fields: [
+        { key: 'name', label: 'Name', value: 'Archer', unsaved: false },
+        { key: 'weights', label: 'Stat weights', value: 'x', unsaved: false },
+      ],
+    });
+    reg.setWriter('form', { keys: ['name'], write: (v) => got.push({ ...v }) });
+    const ctx = reg.current();
+    expect(ctx.formId).toBe('form');
+    expect(ctx.writable).toEqual(['name']);
+    expect(describeContext(ctx)).toContain('Fields Claude can fill: Name');
+    expect(reg.write('form', { name: 'Rook', weights: 'y' })).toBe(true);
+    expect(got).toEqual([{ name: 'Rook' }]);
+    expect(reg.write('form', { weights: 'y' })).toBe(false);
+    expect(reg.write('gone', { name: 'x' })).toBe(false);
+    reg.remove('form');
+    expect(reg.write('form', { name: 'x' })).toBe(false);
+    expect(reg.current().formId).toBeUndefined();
+  });
+
+  it('a form with no writer offers nothing to fill', () => {
+    const reg = new ContextRegistry();
+    reg.report('form', {
+      record: { kind: 'Item', id: 'i1', name: 'Rope' },
+      fields: [{ key: 'name', label: 'Name', value: 'Rope', unsaved: false }],
+    });
+    expect(reg.current().writable).toBeUndefined();
+    expect(describeContext(reg.current())).not.toContain('Claude can fill');
+  });
+});

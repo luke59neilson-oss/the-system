@@ -38,6 +38,19 @@ export interface PageContext {
   readonly record: ContextRecord | null;
   readonly fields: readonly ContextField[];
   readonly selection: string | null;
+  /** MX.5 (D364): the open form's source id, when it lets the dock write into it. */
+  readonly formId?: string | null;
+  /** MX.5 (D364): the keys of the fields the dock may write (unsaved) into. */
+  readonly writable?: readonly string[];
+}
+
+/**
+ * MX.5 (D364): how a form lets the dock put values into its unsaved draft.
+ * `write` gets field key → text; it never saves.
+ */
+export interface FormWriter {
+  readonly keys: readonly string[];
+  write(values: Readonly<Record<string, string>>): void;
 }
 
 export const EMPTY_CONTEXT: PageContext = {
@@ -91,6 +104,7 @@ export class ContextRegistry {
     { report: ContextReport; touched: number; shown: boolean }
   >();
   private readonly listeners = new Set<() => void>();
+  private readonly writers = new Map<string, FormWriter>();
   private snapshot: PageContext = EMPTY_CONTEXT;
   private clock = 0;
 
@@ -126,7 +140,34 @@ export class ContextRegistry {
   }
 
   remove(id: string): void {
-    if (this.reports.delete(id)) this.changed();
+    const had = this.writers.delete(id);
+    if (this.reports.delete(id) || had) this.changed();
+  }
+
+  /** MX.5: a form's writer (or none); the dock writes only into the current form. */
+  setWriter(id: string, writer: FormWriter | null): void {
+    const before = this.writers.get(id);
+    if (writer) this.writers.set(id, writer);
+    else this.writers.delete(id);
+    if (JSON.stringify(before?.keys ?? null) !== JSON.stringify(writer?.keys ?? null))
+      this.changed();
+  }
+
+  /**
+   * MX.5: puts values into a form's unsaved draft, only the keys it accepts.
+   * False when that form is gone (closed, or another record opened in it is
+   * the caller's to check) or accepts none of them.
+   */
+  write(id: string, values: Readonly<Record<string, string>>): boolean {
+    const writer = this.writers.get(id);
+    const entry = this.reports.get(id);
+    if (!writer || !entry) return false;
+    const picked = Object.fromEntries(
+      Object.entries(values).filter(([k]) => writer.keys.includes(k)),
+    );
+    if (Object.keys(picked).length === 0) return false;
+    writer.write(picked);
+    return true;
   }
 
   current(): PageContext {
@@ -142,7 +183,8 @@ export class ContextRegistry {
     const entries = [...this.reports.values()];
     const base = entries.filter((e) => e.report.record === undefined).map((e) => e.report);
     let form: { report: ContextReport; touched: number; shown: boolean } | undefined;
-    for (const e of entries) {
+    let formId: string | null = null;
+    for (const [id, e] of this.reports) {
       if (
         e.report.record !== undefined &&
         e.shown &&
@@ -150,9 +192,12 @@ export class ContextRegistry {
         (!form || e.touched > form.touched)
       ) {
         form = e;
+        formId = id;
       }
     }
-    this.snapshot = mergeReports(form ? [...base, form.report] : base);
+    const merged = mergeReports(form ? [...base, form.report] : base);
+    const writer = formId === null ? undefined : this.writers.get(formId);
+    this.snapshot = writer ? { ...merged, formId, writable: writer.keys } : merged;
     for (const l of this.listeners) l();
   }
 }
@@ -189,6 +234,8 @@ export function describeContext(ctx: PageContext): string {
       lines.push(`- ${f.label}${f.unsaved ? ' [unsaved]' : ''}: ${v === '' ? '(blank)' : v}`);
     }
   }
+  const fillable = ctx.fields.filter((f) => ctx.writable?.includes(f.key)).map((f) => f.label);
+  if (fillable.length > 0) lines.push(`Fields Claude can fill: ${fillable.join(', ')}`);
   if (ctx.selection) lines.push(`Selected: ${ctx.selection}`);
   return lines.join('\n');
 }

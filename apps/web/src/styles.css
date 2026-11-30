@@ -4264,3 +4264,49 @@ ol.change-log li.undone .change-text {
   display: grid;
   gap: 2px;
 }
+
+/* MX.5: Insert into <field> and the Fill list under the newest answer. */
+.claude-dock-draft {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+}
+.claude-dock-draft > p {
+  margin: 0;
+  flex-basis: 100%;
+}
+.claude-dock-fill-title {
+  font-weight: 600;
+}
+.claude-dock-fill {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: 6px;
+  flex-basis: 100%;
+}
+.claude-dock-fill li {
+  display: grid;
+  gap: 2px;
+  padding: 6px 8px;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+}
+.claude-dock-fill li p {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+.claude-dock-fill label {
+  margin: 0;
+  font-weight: 600;
+}
+.claude-dock-fill input[type='checkbox'] {
+  width: auto;
+  margin: 0;
+  flex: none;
+}
+.claude-dock-before {
+  color: var(--muted);
+}
