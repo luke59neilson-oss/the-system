@@ -1739,7 +1739,7 @@ DESIGN §11a. After MW.
   draft to the form's fields; undo); e2e: on the class form ask for a
   description, Insert, Undo, Insert, Save; fill a whole NPC form, untick one
   field, Apply, Save.
-- [ ] **MX.6 Create records.** Drafts in the content format through the
+- [x] **MX.6 Create records.** Drafts in the content format through the
   existing preview and approve import with its rule checks; Create on
   click; the kinds in DESIGN §11a; never edits or deletes saved records,
   never touches a character's numbers, sends nothing to players. *Accept:*

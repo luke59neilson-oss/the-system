@@ -475,6 +475,7 @@ lowered by their verifiers and folded into the Low batches.
 - ML.5 review (Low): a copy's casting on a pool later removed from the rules shows "No cost" and Save refuses; when only the casting returns (no library text), the outcome still reads "Library text in use".
 - ML.4 review (Low): the quick-response setup is not in backups or exports, so a restored copy takes the laptop's old setup, and the demo copies it too; the settings form reloads by campaign name, so switching to a restored copy with the same name keeps the old form.
 - ML.3 review (Low): the contest form keeps its attacker choice when the GM changes sides (`Encounter.tsx` ~130); consider resetting it to side A.
+- MX.6 review (sonnet, rounds 1–2, Low): Preview on an old dock answer replaces Import content without asking; the MX.6 canary checks bestiary names only (other created kinds not scanned).
 
 ## Final review (M11.5)
 
