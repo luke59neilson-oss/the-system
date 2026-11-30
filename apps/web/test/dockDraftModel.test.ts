@@ -178,3 +178,21 @@ describe('placeOf and undoPlan (D366)', () => {
     expect(undoPlan(placeOf(archer), placeOf({}))).toMatchObject({ kind: 'elsewhere' });
   });
 });
+
+describe('undoPlan after the GM saves a new record (D368)', () => {
+  it('says there is nothing to undo once the new record has an id', () => {
+    const fresh = placeOf({ formId: 'bestiary', record: { kind: 'NPC', id: null } });
+    const savedOne = placeOf({ formId: 'bestiary', record: { kind: 'NPC', id: 'e1' } });
+    expect(undoPlan(fresh, savedOne)).toEqual({
+      kind: 'saved',
+      note: 'Saved since, so there is nothing to undo',
+    });
+    // Another form, or a saved record to a different one, is still elsewhere.
+    expect(
+      undoPlan(fresh, placeOf({ formId: 'origin', record: { kind: 'NPC', id: 'e1' } })),
+    ).toMatchObject({ kind: 'elsewhere' });
+    expect(
+      undoPlan(savedOne, placeOf({ formId: 'bestiary', record: { kind: 'NPC', id: 'e2' } })),
+    ).toMatchObject({ kind: 'elsewhere' });
+  });
+});

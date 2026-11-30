@@ -166,17 +166,17 @@ test('An answer stays with its record: no offer on another, Undo there says so (
   const archerBefore = await description.inputValue();
   await gm.getByTestId('claude-dock-tab').click();
   const dock = gm.getByTestId('claude-dock');
+  // Ask about Archer, and open Caster while the answer is still coming in
+  // (review round 2, D368): the answer stays with Archer.
   await dock.getByTestId('claude-dock-message').fill('DESCRIBE this class for the reef');
   await dock.getByRole('button', { name: 'Ask', exact: true }).click();
-  await expect(dock.getByTestId('claude-dock-answer')).toHaveText(DRAFT);
-  const insert = dock.getByRole('button', { name: 'Insert into Description' });
-  await expect(insert).toBeVisible();
-
-  // Another class: the Archer answer offers nothing there.
+  await expect(dock.getByText('Claude is writing…')).toBeVisible();
   await classes.getByRole('button', { name: /\[Caster\]/ }).click();
   await expect(lib.getByRole('heading', { name: 'Edit [Caster]' })).toBeVisible();
   const casterBefore = await description.inputValue();
+  await expect(dock.getByTestId('claude-dock-answer')).toHaveText(DRAFT);
   await expect(dock.getByTestId('claude-dock-draft-moved')).toBeVisible();
+  const insert = dock.getByRole('button', { name: 'Insert into Description' });
   await expect(insert).toHaveCount(0);
 
   // Back on Archer: Insert is offered again and goes into Archer.
@@ -196,5 +196,14 @@ test('An answer stays with its record: no offer on another, Undo there says so (
   await expect(description).toHaveValue(casterBefore);
   expect(casterBefore).not.toBe(DRAFT);
   expect(archerBefore).not.toBe(DRAFT);
+
+  // The same thread opened again from the list: where it was asked is not
+  // known, so its answer offers nothing on whatever form is open.
+  await dock.getByRole('button', { name: 'New chat' }).click();
+  await expect(dock.getByTestId('claude-dock-answer')).toHaveCount(0);
+  await dock.getByLabel('Chat').selectOption({ label: 'DESCRIBE this class for the reef (1)' });
+  await expect(dock.getByTestId('claude-dock-answer')).toHaveText(DRAFT);
+  await expect(dock.getByTestId('claude-dock-draft')).toHaveCount(0);
+  await expect(insert).toHaveCount(0);
   expect(errors).toEqual([]);
 });

@@ -174,8 +174,15 @@ export function placeOf(c: {
 export function undoPlan(
   donePlace: string,
   here: string,
-): { readonly kind: 'undo' } | { readonly kind: 'elsewhere'; readonly note: string } {
-  return donePlace === here
-    ? { kind: 'undo' }
-    : { kind: 'elsewhere', note: 'Open that form again to undo' };
+):
+  | { readonly kind: 'undo' }
+  | { readonly kind: 'saved'; readonly note: string }
+  | { readonly kind: 'elsewhere'; readonly note: string } {
+  if (donePlace === here) return { kind: 'undo' };
+  // A new record the GM has since saved (same form and kind, now with an id):
+  // the save kept the values, so there is nothing left to undo (D368).
+  if (donePlace.endsWith('|') && here.startsWith(donePlace) && here.length > donePlace.length) {
+    return { kind: 'saved', note: 'Saved since, so there is nothing to undo' };
+  }
+  return { kind: 'elsewhere', note: 'Open that form again to undo' };
 }

@@ -38,10 +38,13 @@ export function DockDraft({
   question,
   answer,
   context,
+  askedAt,
 }: {
   question: string;
   answer: string;
   context: PageContext;
+  /** placeOf(context) when the question was sent; null for an earlier thread's answer. */
+  askedAt: string | null;
 }) {
   const write = useContextWriter();
   const fields = useMemo(() => writableFields(context), [context]);
@@ -51,9 +54,10 @@ export function DockDraft({
   const [note, setNote] = useState<string | null>(null);
   // MX.5 review round 1 (D366): the answer belongs to the form and record it
   // was asked about; if the GM has moved to another, it offers nothing there.
+  // Review round 2 (D368): the place is taken when the question is sent, not
+  // when the answer ends, so opening another record while it streams counts.
   const here = placeOf(context);
-  const [askedAbout] = useState(here);
-  const moved = here !== askedAbout;
+  const moved = askedAt !== null && here !== askedAt;
 
   const formId = context.formId ?? null;
   const put = (values: Record<string, string>, text: string) => {
@@ -70,6 +74,11 @@ export function DockDraft({
   const undo = () => {
     if (!done) return;
     const plan = undoPlan(done.place, here);
+    if (plan.kind === 'saved') {
+      setDone(null);
+      setNote(plan.note);
+      return;
+    }
     if (plan.kind === 'elsewhere') {
       setNote(plan.note);
       return;
@@ -103,6 +112,9 @@ export function DockDraft({
       </div>
     );
   }
+  // An answer from an earlier thread (or one opened again) offers nothing:
+  // where it was asked is not known here.
+  if (askedAt === null) return null;
   if (moved) {
     return (
       <p className="muted" data-testid="claude-dock-draft-moved">
