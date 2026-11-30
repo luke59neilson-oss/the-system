@@ -6,6 +6,7 @@
 // the GM key); nothing here reaches a player frame.
 import { existsSync } from 'node:fs';
 import path from 'node:path';
+import { PassThrough } from 'node:stream';
 import type { FastifyInstance } from 'fastify';
 import { updateChangeLog, type CampaignState, type ChangeLogCache } from '@the-system/engine';
 import { z } from 'zod';
@@ -25,6 +26,8 @@ import { NotesStore, type SessionNotesFile } from './sessionNotes';
 import type { TranscriptLine } from '../speech/transcript';
 import { readJsonFile, writeJsonFile } from './jsonFile';
 import type { CampaignStore } from '../store';
+import { modelId } from './coDm';
+import { DockThreads, historyOf, type DockThread } from './dockThreads';
 
 /** The opening words of every dock request, so fixtures can tell it apart. */
 export const DOCK_PROMPT_START = 'Claude dock.';
@@ -131,15 +134,40 @@ export function dockTools(
   };
 }
 
-export function buildDockRequest(page: string, message: string, context?: string): AiRequest {
+/** MX.4 (D358): the campaign's chat threads, a GM-only file beside the co-DM's. */
+export const threadsFile = (store: CampaignStore): string =>
+  path.join(draftsDir(store), 'dock-threads.json');
+
+/** MX.4 (D359): the dock's own model setting, app-wide beside the co-DM's models. */
+export const DOCK_SETTINGS_FILE = 'dock-settings.json';
+
+export function readDockModel(dir: string | undefined): string | null {
+  if (dir === undefined) return null;
+  const file = path.join(dir, DOCK_SETTINGS_FILE);
+  if (!existsSync(file)) return null;
+  const m = (readJsonFile(file, 'Claude dock settings') as { model?: unknown } | null)?.model;
+  return typeof m === 'string' && modelId.safeParse(m).success ? m : null;
+}
+
+export function buildDockRequest(
+  page: string,
+  message: string,
+  context?: string,
+  history: readonly { role: 'user' | 'assistant'; content: string }[] = [],
+  model?: string | null,
+): AiRequest {
   return {
     ...(context !== undefined ? { context } : {}),
+    ...(model ? { model } : {}),
     role: 'strong',
     system:
       'You are Claude, helping a game master prepare a LitRPG tabletop campaign in the GM app. ' +
       'Answer the GM directly. Fields marked [unsaved] hold what the GM has typed but not saved yet; ' +
       'treat them as the current values.',
+    // MX.4: earlier turns of the thread first; the page block goes only with
+    // the new question (it is what the GM is looking at now).
     messages: [
+      ...history,
       {
         role: 'user',
         content: `${DOCK_PROMPT_START}\n\nWhat the GM is looking at:\n${page}\n\nThe GM asks:\n${message}`,
@@ -152,7 +180,14 @@ export function buildDockRequest(page: string, message: string, context?: string
 const body = z.strictObject({
   page: z.string().max(DOCK_PAGE_MAX),
   message: z.string().trim().min(1).max(DOCK_MESSAGE_MAX),
+  /** MX.4: the thread this question belongs to (its answer is kept there). */
+  thread: z.string().min(1).max(64).optional(),
+  /** MX.4: answer as a stream of NDJSON events instead of one JSON reply. */
+  stream: z.literal(true).optional(),
 });
+
+const renameBody = z.strictObject({ title: z.string().max(200) });
+const modelBody = z.strictObject({ model: modelId.nullable() });
 
 const voiceBody = z.strictObject({ text: z.string().max(VOICE_MAX) });
 
@@ -170,6 +205,10 @@ export function registerDockRoutes(
     sessionId?: () => string | null;
     /** Context sizes (tests make the budget small to reach index mode). */
     settings?: typeof DOCK_CONTEXT_SETTINGS;
+    /** MX.4: where the dock's model setting is kept (the co-DM's app-data folder). */
+    settingsDir?: string;
+    /** MX.4: the thread store's clock (tests). */
+    now?: () => number;
   },
 ): void {
   // MX.3: the dock's own line on the spend counter (the session total counts it
@@ -273,28 +312,180 @@ export function registerDockRoutes(
     }
   });
 
+  // MX.4 (D359): the dock's model; null uses the generation model.
+  let dockModel: string | null = (() => {
+    try {
+      return readDockModel(options.settingsDir);
+    } catch {
+      return null;
+    }
+  })();
+  app.get('/api/gm/ai/dock/model', () => ({ model: dockModel }));
+  app.put('/api/gm/ai/dock/model', { bodyLimit: 4096 }, (request, reply) => {
+    const parsed = modelBody.safeParse(request.body);
+    if (!parsed.success)
+      return reply
+        .code(400)
+        .send({ error: parsed.error.issues[0]?.message ?? 'Send { model } (a model id or null)' });
+    if (options.settingsDir === undefined)
+      return reply.code(503).send({ error: 'Settings cannot be saved here' });
+    writeJsonFile(path.join(options.settingsDir, DOCK_SETTINGS_FILE), {
+      model: parsed.data.model,
+    });
+    dockModel = parsed.data.model;
+    return { model: dockModel };
+  });
+
+  // MX.4 (D358): per-campaign threads.
+  const threadsOf = (store: CampaignStore) => new DockThreads(threadsFile(store), options.now);
+  const withThreads = <T>(
+    reply: { code: (n: number) => { send: (b: unknown) => unknown } },
+    run: (t: DockThreads) => T,
+  ) => {
+    const c = campaign();
+    if (!c) return reply.code(404).send({ error: 'No campaign open' });
+    try {
+      return run(threadsOf(c.store));
+    } catch (e) {
+      return reply
+        .code(500)
+        .send({ error: e instanceof Error ? e.message : 'Could not read the chats' });
+    }
+  };
+  app.get('/api/gm/ai/dock/threads', (_request, reply) =>
+    withThreads(reply, (t) => ({ threads: t.list() })),
+  );
+  app.post('/api/gm/ai/dock/threads', (_request, reply) =>
+    withThreads(reply, (t) => ({ thread: t.create() })),
+  );
+  app.get<{ Params: { id: string } }>('/api/gm/ai/dock/threads/:id', (request, reply) =>
+    withThreads(reply, (t) => {
+      const thread = t.get(request.params.id);
+      return thread ? { thread } : reply.code(404).send({ error: 'No such chat' });
+    }),
+  );
+  app.patch<{ Params: { id: string } }>('/api/gm/ai/dock/threads/:id', (request, reply) => {
+    const parsed = renameBody.safeParse(request.body);
+    if (!parsed.success) return reply.code(400).send({ error: 'Send { title }' });
+    if (parsed.data.title.trim() === '')
+      return reply.code(400).send({ error: 'A chat needs a name' });
+    return withThreads(reply, (t) => {
+      const thread = t.rename(request.params.id, parsed.data.title);
+      return thread ? { thread } : reply.code(404).send({ error: 'No such chat' });
+    });
+  });
+  app.delete<{ Params: { id: string } }>('/api/gm/ai/dock/threads/:id', (request, reply) =>
+    withThreads(reply, (t) =>
+      t.delete(request.params.id)
+        ? { deleted: true }
+        : reply.code(404).send({ error: 'No such chat' }),
+    ),
+  );
+
   app.post('/api/gm/ai/dock', { bodyLimit: 128 * 1024 }, async (request, reply) => {
     const parsed = body.safeParse(request.body);
     if (!parsed.success) return reply.code(400).send({ error: 'Send { page, message }' });
-    try {
-      const c = campaign();
-      const ctx = c ? contextOf(c, parsed.data.page) : null;
-      const answer = await client.complete({
-        ...buildDockRequest(parsed.data.page, parsed.data.message, ctx?.text),
-        ...(c && ctx ? dockTools(ctx, () => allTranscripts(c.store, c.state)) : {}),
-      });
-      return {
-        text: answer.text,
-        // MX.3: this message's cost, and the dock's line on the spend counter.
-        cost: costOf(answer.model, answer.usage),
-        dock: dockSpend.snapshot(),
-        status: options.status(),
-      };
-    } catch (e) {
-      return reply.code(502).send({
-        error: e instanceof AiError ? e.message : 'Claude could not answer that',
-        status: options.status(),
-      });
+    const { page, message, thread: threadId, stream } = parsed.data;
+    const c = campaign();
+    // MX.4: the thread is read before anything is paid for.
+    let threads: DockThreads | null = null;
+    let thread: DockThread | null = null;
+    if (threadId !== undefined) {
+      if (!c) return reply.code(404).send({ error: 'No campaign open' });
+      threads = threadsOf(c.store);
+      try {
+        thread = threads.get(threadId);
+      } catch (e) {
+        return reply
+          .code(500)
+          .send({ error: e instanceof Error ? e.message : 'Could not read the chats' });
+      }
+      if (!thread) return reply.code(404).send({ error: 'No such chat' });
     }
+    const ask = (extra: Partial<AiRequest>) => {
+      const ctx = c ? contextOf(c, page) : null;
+      return client.complete({
+        ...buildDockRequest(page, message, ctx?.text, historyOf(thread), dockModel),
+        ...(c && ctx ? dockTools(ctx, () => allTranscripts(c.store, c.state)) : {}),
+        ...extra,
+      });
+    };
+    // MX.4: the question and its answer are kept together, only once answered.
+    const keep = (text: string, cost: number): { thread?: DockThread; unsaved?: string } => {
+      if (!threads || threadId === undefined) return {};
+      try {
+        const saved = threads.append(threadId, message, { text, cost });
+        return saved
+          ? { thread: saved }
+          : { unsaved: 'The chat was deleted, so this answer was not kept' };
+      } catch (e) {
+        return { unsaved: e instanceof Error ? e.message : 'The answer could not be kept' };
+      }
+    };
+    const failure = (e: unknown) =>
+      e instanceof AiError ? e.message : 'Claude could not answer that';
+
+    if (stream !== true) {
+      try {
+        const answer = await ask({});
+        const cost = costOf(answer.model, answer.usage);
+        return {
+          text: answer.text,
+          // MX.3: this message's cost, and the dock's line on the spend counter.
+          cost,
+          dock: dockSpend.snapshot(),
+          status: options.status(),
+          ...keep(answer.text, cost),
+        };
+      } catch (e) {
+        return reply.code(502).send({ error: failure(e), status: options.status() });
+      }
+    }
+
+    // MX.4: streamed answer, as NDJSON events (start, text…, done | error).
+    const out = new PassThrough();
+    const send = (event: Record<string, unknown>) => {
+      if (!out.writableEnded) out.write(JSON.stringify(event) + '\n');
+    };
+    const stop = new AbortController();
+    let finished = false;
+    // The GM closed the dock or asked again: stop paying for this one.
+    reply.raw.on('close', () => {
+      if (!finished) stop.abort();
+    });
+    void reply
+      .code(200)
+      .header('content-type', 'application/x-ndjson; charset=utf-8')
+      .header('cache-control', 'no-store')
+      .send(out);
+    send({ type: 'start', thread: threadId ?? null });
+    void (async () => {
+      try {
+        const answer = await ask({
+          signal: stop.signal,
+          onText: (delta) => send({ type: 'text', delta }),
+        });
+        const cost = costOf(answer.model, answer.usage);
+        send({
+          type: 'done',
+          text: answer.text,
+          cost,
+          dock: dockSpend.snapshot(),
+          status: options.status(),
+          ...keep(answer.text, cost),
+        });
+      } catch (e) {
+        send({
+          type: 'error',
+          error: failure(e),
+          dock: dockSpend.snapshot(),
+          status: options.status(),
+        });
+      } finally {
+        finished = true;
+        out.end();
+      }
+    })();
+    return reply;
   });
 }

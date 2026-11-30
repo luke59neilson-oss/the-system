@@ -13,6 +13,11 @@ export interface AiMessage {
 export interface AiRequest {
   /** Which configured model to use: fast (listening, chips) or strong (generation). */
   readonly role: AiRole;
+  /**
+   * MX.4: a model id that overrides the role's configured model (the dock's
+   * own model setting, DESIGN §11a); absent: the role's model.
+   */
+  readonly model?: string;
   readonly system: string;
   readonly messages: readonly AiMessage[];
   readonly maxTokens: number;

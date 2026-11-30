@@ -70,8 +70,10 @@ export function parseThreads(value: unknown): ThreadsFile | null {
   return {
     threads: parsed.data.threads.map((t) => ({
       ...t,
-      messages: t.messages.map((m) =>
-        m.cost === undefined ? { role: m.role, text: m.text, at: m.at } : m,
+      messages: t.messages.map((m): DockMessage =>
+        m.cost === undefined
+          ? { role: m.role, text: m.text, at: m.at }
+          : { role: m.role, text: m.text, at: m.at, cost: m.cost },
       ),
     })),
   };
@@ -93,7 +95,12 @@ export function listThreads(file: ThreadsFile): ThreadSummary[] {
         b.createdAt.localeCompare(a.createdAt) ||
         a.id.localeCompare(b.id),
     )
-    .map((t) => ({ id: t.id, title: t.title, updatedAt: t.updatedAt, messages: t.messages.length }));
+    .map((t) => ({
+      id: t.id,
+      title: t.title,
+      updatedAt: t.updatedAt,
+      messages: t.messages.length,
+    }));
 }
 
 export function findThread(file: ThreadsFile, id: string): DockThread | null {
@@ -151,13 +158,17 @@ export function appendExchange(
   ];
   const messages = [...thread.messages, ...added].slice(-THREAD_MESSAGES_MAX);
   const title =
-    thread.title === 'New chat' && thread.messages.length === 0 ? titleFrom(question) : thread.title;
+    thread.title === 'New chat' && thread.messages.length === 0
+      ? titleFrom(question)
+      : thread.title;
   const next: DockThread = { ...thread, title, updatedAt: at, messages };
   return { threads: file.threads.map((t) => (t.id === id ? next : t)) };
 }
 
 /** The earlier turns sent with a new question: the newest HISTORY_SENT, starting on a question. */
-export function historyOf(thread: DockThread | null): { role: 'user' | 'assistant'; content: string }[] {
+export function historyOf(
+  thread: DockThread | null,
+): { role: 'user' | 'assistant'; content: string }[] {
   if (!thread) return [];
   let recent = thread.messages.slice(-HISTORY_SENT);
   while (recent.length > 0 && recent[0]!.role !== 'user') recent = recent.slice(1);
@@ -176,7 +187,10 @@ export class DockThreads {
   read(): ThreadsFile {
     if (!existsSync(this.file)) return EMPTY_THREADS;
     const parsed = parseThreads(readJsonFile(this.file, 'Claude chats'));
-    if (!parsed) throw new Error(`The Claude chats file is damaged; move it aside to start over: ${this.file}`);
+    if (!parsed)
+      throw new Error(
+        `The Claude chats file is damaged; move it aside to start over: ${this.file}`,
+      );
     return parsed;
   }
 

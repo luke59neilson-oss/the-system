@@ -62,7 +62,7 @@ export class AnthropicClient implements AiClient {
     if (key === null) {
       throw new AiError('No API key is set: add one in Co-DM settings', 'no-key');
     }
-    const model = this.models()[request.role];
+    const model = request.model ?? this.models()[request.role];
     const base = {
       model,
       max_tokens: request.maxTokens,

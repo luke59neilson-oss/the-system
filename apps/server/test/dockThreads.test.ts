@@ -34,7 +34,13 @@ describe('the thread store (MX.4)', () => {
 
   it('the first question names the thread; later ones do not', () => {
     let f = newThread(EMPTY_THREADS, 'a', T0);
-    f = appendExchange(f, 'a', 'A tide-mage class?\nwith water skills', { text: 'Sure', cost: 0.01 }, at(1))!;
+    f = appendExchange(
+      f,
+      'a',
+      'A tide-mage class?\nwith water skills',
+      { text: 'Sure', cost: 0.01 },
+      at(1),
+    )!;
     expect(f.threads[0]!.title).toBe('A tide-mage class?');
     expect(f.threads[0]!.messages).toEqual([
       { role: 'user', text: 'A tide-mage class?\nwith water skills', at: at(1) },
@@ -87,7 +93,8 @@ describe('the thread store (MX.4)', () => {
 
   it('keeps at most THREAD_MESSAGES_MAX messages per thread', () => {
     let f = newThread(EMPTY_THREADS, 'a', T0);
-    for (let i = 0; i < THREAD_MESSAGES_MAX; i++) f = appendExchange(f, 'a', `q${i}`, { text: `a${i}` }, at(i))!;
+    for (let i = 0; i < THREAD_MESSAGES_MAX; i++)
+      f = appendExchange(f, 'a', `q${i}`, { text: `a${i}` }, at(i))!;
     const msgs = f.threads[0]!.messages;
     expect(msgs).toHaveLength(THREAD_MESSAGES_MAX);
     expect(msgs.at(-1)!.text).toBe(`a${THREAD_MESSAGES_MAX - 1}`);
@@ -95,7 +102,8 @@ describe('the thread store (MX.4)', () => {
 
   it('history sends the newest turns, starting on a question', () => {
     let f = newThread(EMPTY_THREADS, 'a', T0);
-    for (let i = 0; i < HISTORY_SENT; i++) f = appendExchange(f, 'a', `q${i}`, { text: `a${i}` }, at(i))!;
+    for (let i = 0; i < HISTORY_SENT; i++)
+      f = appendExchange(f, 'a', `q${i}`, { text: `a${i}` }, at(i))!;
     const h = historyOf(f.threads[0]!);
     expect(h).toHaveLength(HISTORY_SENT);
     expect(h[0]).toEqual({ role: 'user', content: `q${HISTORY_SENT / 2}` });
@@ -130,7 +138,10 @@ describe('DockThreads on disk (MX.4)', () => {
 
     const again = new DockThreads(file);
     expect(again.list().map((t) => t.title)).toEqual(['Loot ideas', 'Name three bandits']);
-    expect(again.get(a.id)!.messages.map((m) => m.text)).toEqual(['Name three bandits', 'Rook, Fen, Ash']);
+    expect(again.get(a.id)!.messages.map((m) => m.text)).toEqual([
+      'Name three bandits',
+      'Rook, Fen, Ash',
+    ]);
     expect(again.delete(b.id)).toBe(true);
     expect(new DockThreads(file).list()).toHaveLength(1);
     expect(again.delete('missing')).toBe(false);

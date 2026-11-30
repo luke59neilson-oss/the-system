@@ -21,7 +21,7 @@ import { KeyStore, KeyStoreError, type SecretCipher } from './keyStore';
 
 export const AI_SETTINGS_FILE = 'ai-settings.json';
 
-const modelId = z
+export const modelId = z
   .string()
   .trim()
   .min(1)
