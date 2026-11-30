@@ -370,6 +370,44 @@ time you use your own key, check the live path once (a few cents):
    lines, so this is the first real check of on-laptop transcription. During
    step 4, read the transcript: it should follow what was said closely.
 
+## The Claude dock
+
+The dock is Claude one click away while you prepare: on every page of an open
+campaign, never on players' screens. It uses the co-DM's API key; without a
+key it opens and says what it needs.
+
+- **Open and move it:** click the **Claude** tab on the right edge or press
+  **Ctrl+K** (change the shortcut in co-DM settings). **Esc** or the tab
+  collapses it. **Float** lifts it over the page as a window; drag it back to
+  the right edge to dock it again. Its spot and size are remembered on this
+  device.
+- **What it knows:** the line at the top says what it is looking at (the page,
+  the record you are editing, unsaved changes included). It also knows the
+  campaign: rules, library, bestiary, characters, notes and history, but
+  never players' private journal entries or your API key. Write a **Voice and
+  style** note in Library & settings (tone, naming, things to avoid) and the
+  dock reads it first.
+- **Chats:** answers stream in; **New chat** starts a thread, the list keeps
+  earlier ones per campaign, and **Rename** or **Delete** tidy them. **Dock
+  model** picks the model it uses.
+- **Insert:** ask for text for a field ("write a description for this
+  class") and the answer offers **Insert into <field>** (or **Append** for
+  long text). A plain question ("what level is the party?") offers nothing
+  to insert. Drafts go in as plain text. **Undo** puts the field back.
+- **Fill this form:** ask it to fill in or revise the open form and it shows a
+  before/after list; untick what you don't want, then **Apply**. If the list
+  can't apply any more (you reopened the dock or moved to another record),
+  the proposed values still show, read-only: ask again on the form to fill
+  it.
+- **Create records:** ask for new things ("three bandit NPCs for the river
+  crossing") and **Preview** opens the draft in **Import content**, with the
+  usual rule checks; nothing is created until you tick entries and **Apply**.
+- **Never:** it saves nothing (Save stays yours), never changes a
+  character's XP, levels, stats, pools or inventory (it refuses and says
+  why), and never sends anything to players.
+- **Cost:** each answer shows its cost; co-DM settings and the co-DM panel
+  show a **Dock:** line beside the session total.
+
 ## Rules settings
 
 Every number in DESIGN.md (stat budgets, XP per level, grade gates, Identify
