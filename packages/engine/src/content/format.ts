@@ -370,7 +370,7 @@ export const contentProfessionSchema = z
   .strictObject({
     name,
     description: description.optional(),
-    skills: z.array(librarySkill).max(20).optional(),
+    skills: z.array(librarySkill).max(10).optional(),
     points: levelPoints.optional(),
   })
   .describe('A profession for the library; the library’s budget checks apply.');

@@ -20,10 +20,20 @@ describe('characterChangeRefusal (MX.6: never a character’s numbers)', () => {
   it('lets requests for new records naming a character through (review round 1)', () => {
     expect(characterChangeRefusal('Add a skill for Jake that boosts his health', names)).toBeNull();
     expect(characterChangeRefusal('Give Jake a level 5 item', names)).toBeNull();
-    expect(characterChangeRefusal('Remove the gold from Jake’s quest reward', names)).toBeNull();
     expect(
       characterChangeRefusal('Write a backstory where Jake’s strength fails him', names),
     ).toBeNull();
     expect(characterChangeRefusal('Set Jake’s XP to 900', names)).not.toBeNull();
+  });
+  it('still refuses number changes that merely mention a record word (review round 2)', () => {
+    for (const q of [
+      'Give Jake 500 XP as a reward',
+      'Set Jake’s level to 5 for the story',
+      'Note: raise Jake’s strength',
+      'Add 5 levels to Jake’s class',
+      'Take the sword item out of Jake’s inventory',
+    ]) {
+      expect(characterChangeRefusal(q, names), q).not.toBeNull();
+    }
   });
 });

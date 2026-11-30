@@ -962,7 +962,7 @@
             "maxLength": 2000
           },
           "skills": {
-            "maxItems": 20,
+            "maxItems": 10,
             "type": "array",
             "items": {
               "type": "object",

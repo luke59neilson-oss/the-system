@@ -11,8 +11,10 @@ const CHANGE =
 // boosts his health" or "write a backstory where Jake's strength…" is a
 // create request, not a change to Jake, so it goes to the model; any draft
 // still passes the import preview and never touches a character.
+// Round 2 (D374): only "a/an/new/<number> <record>" counts, so "Give Jake
+// 500 XP as a reward" or "Set Jake's level for the story" is still refused.
 const CREATE_REQUEST =
-  /\b(skill|item|weapon|armou?r|title|quest|npc|bestiary|monster|creature|shop|place|region|note|idea|backstory|story|description|class|race|profession|encounter|reward)s?\b/iu;
+  /\b(?:an?|new|some|\d+|two|three|four|five)\s+(?:[\w-]+\s+){0,2}?(skill|item|weapon|armou?r|title|quest|npc|bestiary entry|monster|creature|shop|place|region|lore note|idea|backstory|description|class|race|profession|encounter)s?\b/iu;
 
 /**
  * The dock never changes a character's XP, levels, stats, pools or
