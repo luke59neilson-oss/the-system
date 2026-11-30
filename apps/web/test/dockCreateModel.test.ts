@@ -39,6 +39,7 @@ const everyKind = {
   regions: [{ name: 'Saltreach', notes: 'Tidal flats.' }],
   shops: [{ name: 'Brine & Barter', wares: [{ item: 'Reef Knife', price: 12 }] }],
   gmNotes: [{ title: 'Bell', body: 'It rings for the dead.' }],
+  ideas: [{ text: 'The bell rings when a liar crosses the flats.', kind: 'twist' }],
 };
 
 const ctx: CommandContext = {
@@ -88,9 +89,10 @@ describe('createDraftFrom (MX.6, D369)', () => {
       'regions',
       'shops',
       'gmNotes',
+      'ideas',
     ]);
     expect(draftSummary(d.counts)).toBe(
-      '1 skill, 1 item, 1 title, 1 bestiary entry, 1 quest, 1 place, 1 shop and 1 GM note',
+      '1 skill, 1 item, 1 title, 1 bestiary entry, 1 quest, 1 place, 1 shop, 1 GM note and 1 story idea',
     );
   });
 
@@ -100,11 +102,19 @@ describe('createDraftFrom (MX.6, D369)', () => {
     if (!p.ok) throw new Error(JSON.stringify(p.errors));
     expect(p.errors).toEqual([]);
     // Every kept section reaches the importer, and each entry would apply.
-    expect(p.entries.map((e) => e.error)).toEqual(Array(8).fill(null));
+    expect(p.entries.map((e) => e.error)).toEqual(Array(9).fill(null));
     expect(p.entries.map((e) => e.path).sort()).toEqual(
-      ['bestiary', 'gmNotes', 'items', 'quests', 'regions', 'shops', 'skills', 'titles'].map(
-        (s) => `${s}[0]`,
-      ),
+      [
+        'bestiary',
+        'gmNotes',
+        'ideas',
+        'items',
+        'quests',
+        'regions',
+        'shops',
+        'skills',
+        'titles',
+      ].map((s) => `${s}[0]`),
     );
   });
 

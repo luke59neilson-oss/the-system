@@ -120,6 +120,19 @@ export function contentToCommands(
       command: { type: 'note.create', characterId: null, kind: 'gm', ...n },
     }),
   );
+  // MX.6 (D371): story ideas go to the GM's Ideas board.
+  (content.ideas ?? []).forEach(({ text, kind, tags }, i) =>
+    commands.push({
+      path: `ideas[${i}]`,
+      command: {
+        type: 'idea.add',
+        text,
+        ...(kind ? { kind } : {}),
+        ...(tags ? { tags } : {}),
+        source: 'content file',
+      },
+    }),
+  );
   // `hunger` (M9.5) still reads, but stands for nothing (MT.3: no hunger tracker).
   return { commands, errors };
 }

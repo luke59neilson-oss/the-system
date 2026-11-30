@@ -1,5 +1,6 @@
 import { z } from 'zod';
 import { MAX_CASTING_NOTES, MAX_CASTING_SHORT, MAX_SKILL_COST } from '../skills/library';
+import { IDEA_KINDS } from '../ideas/import';
 
 /**
  * Content files (ROADMAP M9.2; DESIGN §6 "often from imported files Claude
@@ -337,6 +338,18 @@ export const contentGmNoteSchema = z
   })
   .describe('A GM private note; players never see it.');
 
+/** MX.6 (Q104, D371): a story idea for the GM's Ideas board (MW.3). */
+export const contentIdeaSchema = z
+  .strictObject({
+    text: z.string().trim().min(1).max(CONTENT_LIMITS.text),
+    kind: z.enum(IDEA_KINDS).optional(),
+    tags: z
+      .array(z.string().trim().min(1).max(CONTENT_LIMITS.tag))
+      .max(CONTENT_LIMITS.tags)
+      .optional(),
+  })
+  .describe('A story idea for the GM’s Ideas board; players never see it.');
+
 export const contentHungerSchema = z
   .strictObject({
     enabled: z.boolean().optional(),
@@ -369,6 +382,7 @@ export const contentFileSchema = z
     regions: list(contentRegionSchema),
     shops: list(contentShopSchema),
     gmNotes: list(contentGmNoteSchema),
+    ideas: list(contentIdeaSchema),
     hunger: contentHungerSchema.optional(),
   })
   .describe('A content file for The System (docs/CONTENT-FORMAT.md).');

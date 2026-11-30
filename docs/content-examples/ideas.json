@@ -1,0 +1,9 @@
+{
+  "format": "the-system/content",
+  "version": 1,
+  "title": "Story ideas for the ferry crossing",
+  "ideas": [
+    { "text": "The ferryman pays the bandits to keep rivals off the river.", "kind": "twist", "tags": ["ferry"] },
+    { "text": "A drowned shrine under the crossing hums at low tide.", "kind": "place" }
+  ]
+}

@@ -22,6 +22,7 @@ export const CREATE_SECTIONS = [
   'regions',
   'shops',
   'gmNotes',
+  'ideas',
 ] as const;
 
 /** Sections the dock refuses, with the reason the GM sees. */
@@ -89,6 +90,7 @@ export function draftSummary(counts: CreateDraft['counts']): string {
     regions: ['place', 'places'],
     shops: ['shop', 'shops'],
     gmNotes: ['GM note', 'GM notes'],
+    ideas: ['story idea', 'story ideas'],
   };
   const parts = counts.map(({ section, count }) => {
     const [one, many] = names[section] ?? [section, section];

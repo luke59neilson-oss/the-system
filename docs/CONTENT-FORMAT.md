@@ -57,7 +57,8 @@ content.
   "quests": [],
   "regions": [],
   "shops": [],
-  "gmNotes": []
+  "gmNotes": [],
+  "ideas": []
 }
 ```
 
@@ -236,7 +237,19 @@ list, not stock. Players never see the shop itself. Example:
 | `body` | no | |
 | `tags` | no | Up to 12 short tags. |
 
-Players never see GM notes.
+Players never see GM notes. Lore the GM keeps (the co-DM's **Keep**, the
+Claude dock's lore notes) is a GM note too.
+
+### `ideas`: story ideas (MX.6)
+
+| Key | Required | Meaning |
+| --- | --- | --- |
+| `text` | yes | The idea. |
+| `kind` | no | `hook`, `npc`, `place`, `item`, `quest`, `twist` or `other` (default). |
+| `tags` | no | Up to 12 short tags. |
+
+Each lands on the GM's Ideas board (source "content file"). Players never
+see it. Example: [`content-examples/ideas.json`](content-examples/ideas.json).
 
 ### `hunger` (retired)
 

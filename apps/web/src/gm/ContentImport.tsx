@@ -431,6 +431,7 @@ const KINDS: Record<string, string> = {
   'quest.create': 'Quest',
   'region.define': 'Region',
   'note.create': 'GM note',
+  'idea.add': 'Story idea',
   'shop.define': 'Shop',
 };
 
@@ -441,6 +442,11 @@ function entryLabel(e: PreviewEntry): string {
   if (typeof c.name === 'string') return `${kind}: ${c.name}`;
   if (typeof c.title === 'string') return `${kind}: ${c.title}`;
   if (typeof c.level === 'number') return `${kind}: level ${c.level}`;
+  // MX.6: a story idea has only its text; show the start of it.
+  if (c.type === 'idea.add' && typeof c.text === 'string') {
+    const t = c.text.trim();
+    return `${kind}: ${t.length > 60 ? `${t.slice(0, 59)}…` : t}`;
+  }
   return kind;
 }
 
