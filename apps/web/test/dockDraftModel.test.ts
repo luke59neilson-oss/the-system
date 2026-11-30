@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import {
   applied,
   displayAnswer,
+  fillValues,
   inserted,
   insertTarget,
   matchField,
@@ -200,5 +201,31 @@ describe('undoPlan after the GM saves a new record (D368)', () => {
     expect(
       undoPlan(savedOne, placeOf({ formId: 'bestiary', record: { kind: 'NPC', id: 'e2' } })),
     ).toMatchObject({ kind: 'elsewhere' });
+  });
+});
+
+describe('a Fill answer that cannot apply shows its values read-only (QF.77)', () => {
+  const answer =
+    'Here is a bandit.\n\n```json\n' +
+    JSON.stringify({ fill: { Name: 'Marrow Fen', level: 7, Bogus: 'kept', skip: { a: 1 } } }) +
+    '\n```';
+  it('lists every proposed text value, named by the form label when one matches', () => {
+    expect(fillValues(answer, [{ key: 'level', label: 'Level' }])).toEqual([
+      { name: 'Name', value: 'Marrow Fen' },
+      { name: 'Level', value: '7' },
+      { name: 'Bogus', value: 'kept' },
+    ]);
+  });
+  it('needs no open form, so a reopened dock or a form with no writer still reads it', () => {
+    expect(fillValues(answer)).toHaveLength(3);
+    // The live list is empty on a form with no writable fields, yet values show.
+    expect(proposalFor('FILL', answer, [])).toEqual({ kind: 'none' });
+    expect(fillValues(answer)?.[0]).toEqual({ name: 'Name', value: 'Marrow Fen' });
+  });
+  it('is null for answers with no fill block, an empty one, or a records block', () => {
+    expect(fillValues('Plain answer.')).toBeNull();
+    expect(fillValues('```json\n{"fill": {}}\n```')).toBeNull();
+    expect(fillValues('```json\n{"format": "the-system/content", "npcs": []}\n```')).toBeNull();
+    expect(fillValues('```json\n{"fill": "nope"}\n```')).toBeNull();
   });
 });

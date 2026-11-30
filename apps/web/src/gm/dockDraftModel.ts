@@ -73,6 +73,20 @@ export function parseFill(
   answer: string,
   fields: readonly DraftField[],
 ): readonly FillChange[] | null {
+  const raw = rawFill(answer);
+  if (raw === null) return null;
+  const out: FillChange[] = [];
+  for (const [name, after] of raw) {
+    const field = matchField(fields, name);
+    if (!field || out.some((c) => c.key === field.key)) continue;
+    if (after === field.value) continue;
+    out.push({ key: field.key, label: field.label, before: field.value, after });
+  }
+  return out;
+}
+
+/** The fill block's text entries as [name, value], or null when there is none. */
+function rawFill(answer: string): [string, string][] | null {
   const m = FENCE.exec(answer);
   if (!m) return null;
   let parsed: unknown;
@@ -83,16 +97,38 @@ export function parseFill(
   }
   const fill = (parsed as { fill?: unknown } | null)?.fill;
   if (fill === null || typeof fill !== 'object' || Array.isArray(fill)) return null;
-  const out: FillChange[] = [];
+  const out: [string, string][] = [];
   for (const [name, raw] of Object.entries(fill as Record<string, unknown>)) {
     if (typeof raw !== 'string' && typeof raw !== 'number') continue;
-    const field = matchField(fields, name);
-    if (!field || out.some((c) => c.key === field.key)) continue;
-    const after = String(raw).trim();
-    if (after === field.value) continue;
-    out.push({ key: field.key, label: field.label, before: field.value, after });
+    out.push([name, String(raw).trim()]);
   }
   return out;
+}
+
+/** One proposed value shown read-only (QF.77). */
+export interface FillValue {
+  readonly name: string;
+  readonly value: string;
+}
+
+/**
+ * QF.77: a fill block's proposed values to show read-only when the Fill list
+ * cannot apply (an earlier thread's answer, the dock reopened, another record
+ * open, or a form the dock cannot write). Named by the open form's label when
+ * a field matches, else as the answer named it. Null when there is no fill
+ * block or it proposes nothing.
+ */
+export function fillValues(
+  answer: string,
+  fields: readonly { key: string; label: string }[] = [],
+): readonly FillValue[] | null {
+  const raw = rawFill(answer);
+  if (raw === null || raw.length === 0) return null;
+  const asFields = fields.map((f) => ({ ...f, value: '' }));
+  return raw.map(([name, value]) => ({
+    name: matchField(asFields, name)?.label ?? name,
+    value,
+  }));
 }
 
 /**

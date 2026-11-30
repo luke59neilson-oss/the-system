@@ -13,7 +13,7 @@ import {
   type ChatEvent,
   type ChatView,
 } from './dockChatModel';
-import { DockDraft } from './DockDraft';
+import { DockDraft, ReadOnlyFill } from './DockDraft';
 import type { IncomingContent } from './ContentImport';
 import { placeOf } from './dockDraftModel';
 import { displayAnswer } from './dockDraftModel';
@@ -377,6 +377,13 @@ export function DockChat({
                 {m.text === '' ? 'Stopped before any answer came.' : 'Stopped before the end.'}
               </p>
             )}
+            {m.role === 'assistant' &&
+              !(
+                i === lastAnswer &&
+                view.pending === null &&
+                !m.stopped &&
+                view.messages[i - 1]?.role === 'user'
+              ) && <ReadOnlyFill answer={m.text} fields={context.fields} />}
             {m.role === 'assistant' &&
               i === lastAnswer &&
               view.pending === null &&

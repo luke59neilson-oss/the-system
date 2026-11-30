@@ -1,6 +1,7 @@
 import { useMemo, useState } from 'react';
 import {
   applied,
+  fillValues,
   inserted,
   isLong,
   placeOf,
@@ -34,6 +35,37 @@ export function writableFields(context: PageContext): DraftField[] {
   return context.fields
     .filter((f) => keys.includes(f.key))
     .map((f) => ({ key: f.key, label: f.label, value: f.value }));
+}
+
+/**
+ * QF.77: an answer's proposed form values, read-only, for when the Fill list
+ * cannot apply here (the dock reopened, an earlier answer, another record, or
+ * a form the dock cannot write), so the answer never reads only "Proposed
+ * changes for this form:".
+ */
+export function ReadOnlyFill({
+  answer,
+  fields,
+}: {
+  answer: string;
+  fields: readonly { key: string; label: string }[];
+}) {
+  const values = useMemo(() => fillValues(answer, fields), [answer, fields]);
+  if (values === null) return null;
+  return (
+    <div className="claude-dock-draft" data-testid="claude-dock-fill-readonly">
+      <ul className="claude-dock-fill" aria-label="Proposed values">
+        {values.map((v, i) => (
+          <li key={i}>
+            <p className="claude-dock-after" title={v.value}>
+              <span className="muted">{v.name}:</span> {v.value === '' ? '(blank)' : v.value}
+            </p>
+          </li>
+        ))}
+      </ul>
+      <p className="muted small">Shown only: open the form and ask again to fill it.</p>
+    </div>
+  );
 }
 
 export function DockDraft({
@@ -156,15 +188,30 @@ export function DockDraft({
     );
   }
   // An answer from an earlier thread (or one opened again) offers nothing:
-  // where it was asked is not known here.
-  if (askedAt === null) return null;
-  if (moved) {
-    return (
-      <p className="muted" data-testid="claude-dock-draft-moved">
-        This answer was for another form or record: open it again to use it.
-      </p>
-    );
+  // where it was asked is not known here. QF.77: its proposed values still
+  // show, read-only.
+  const movedNote = moved ? (
+    <p className="muted" data-testid="claude-dock-draft-moved">
+      This answer was for another form or record: open it again to use it.
+    </p>
+  ) : null;
+  if (askedAt === null || moved || proposal.kind === 'none') {
+    if (fillValues(answer) !== null) {
+      return (
+        <>
+          {movedNote}
+          <ReadOnlyFill answer={answer} fields={context.fields} />
+          {note && (
+            <p className="err" role="alert">
+              {note}
+            </p>
+          )}
+        </>
+      );
+    }
   }
+  if (askedAt === null) return null;
+  if (movedNote) return movedNote;
   if (proposal.kind === 'none') {
     return note ? (
       <p className="err" role="alert">
