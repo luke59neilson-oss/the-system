@@ -1,7 +1,7 @@
 # Progress
 
-**Status:** building MX (Claude dock): MX.5 checked 2026-11-30 (merged to main, 727ff1e); MX.6 started on `wip/MX.6`.
-**Next item:** resume `wip/MX.6` (see the last entry): wire the dock's create block to Import content, add an e2e and screenshots, then the sonnet review; then MX.A.
+**Status:** building MX (Claude dock): MX.6 built and reviewed (2 rounds) on `wip/MX.6` (tip c6423dd), not yet merged; sweep C done 2026-11-30.
+**Next item:** resume `wip/MX.6` (see the last entry): `npm run build` + MX.6/MX.5/M9.3 e2e on c6423dd, merge to main, check MX.6; then QF.77–QF.80 (sweep C dock UX); then MX.A.
 **Blockers:** none
 
 ## Run log
@@ -1802,4 +1802,13 @@ next item, blockers. -->
 - MX.6 started (`wip/MX.6`, base 727ff1e, tip 0f2f215): `dockCreateModel.ts` (`createDraftFrom`: content-format block, create-only sections kept, skillOffers/evolutions refused with reasons; `draftSummary`), server `dockRefusal.ts` (`characterChangeRefusal`) wired into the dock route (answer with the reason, kept in the chat, cost 0, model never called; route test), dock prompt asks for new records as a content file (D369). Q104: classes, races, professions, lore notes and story ideas are not in the content format (default: add optional sections).
 - **Where I stopped (`wip/MX.6`, tip 0f2f215):** next: (1) in `DockDraft.tsx`, when `createDraftFrom(answer)` finds a block, show "Preview <summary>" plus any refused reasons; clicking hands `{ text, name: 'Claude dock draft', generated: true }` to Import content (add an `onCreate` prop through `ClaudeDock` → `GmScreen`, reusing `setIncoming` and `openWindow('import')`); Approve there is the Create click. (2) e2e fake: "BANDITS" answers three bestiary NPCs (+ one with a rule break, e.g. an item over the 20% cap or a bad grade, to show it flagged and unticked); `e2e/MX.6.spec.ts`: ask "three bandit NPCs", Preview, Create, they appear in the bestiary; the XP refusal shown; canary; screenshots at 1366×768. (3) engine-level test that each kept section previews on a campaign (`previewContent`). (4) Q104 default: optional `classes`/`races`/`professions`/`loreNotes`/`ideas` sections (could be a separate follow-up item if large). Then sonnet review.
 - Tests: `npm run check` 2291 on main (727ff1e), 2299 on wip/MX.6; MX.4+MX.5 e2e green; full e2e on 727ff1e locally: 182 passed, 0 failed when the run closed (latency project not reached); CI full suite green on 727ff1e. Engine coverage not read (no engine change).
+- Open `wip/*` branches: `wip/MX.6`. Blockers: none.
+
+### Run · 2026-11-30 03:06–03:5x UTC (close-out at minute 45)
+- Close-out at minute 45 (build to 44; round-2 fix committed at 44).
+- Preflight: no `add_repo` tool; repo already at /home/claude/the-system (`npm run sync`, main at a81af5b). `npm ci` needed (fresh container). Lock pushed cleanly; vitest 5.1.2; reviewers haiku, sonnet, fable work (worktree; Agent blocks, so sweep C and the MX.6 build fork ran as one parallel batch). No new answers. CI on main green at 727ff1e. Hour 03: quality sweep C.
+- Sweep C (078fde0..1efc6c1, the dock): Rules · haiku 0/0/3, Tests · sonnet 0/0/8 (private-journal exclusion mutation caught by 4 tests), UX · fable 0 H / 4 M / 5 L. All 4 M confirmed by code trace → QF.77–QF.80; 16 Lows to the Backlog (6292022).
+- MX.6: fork finished the Preview → Import content handoff, the BANDITS e2e fake, `e2e/MX.6.spec.ts`, screenshots, the per-section preview test and the `ideas` section (D370, D371; 90795ea). Sonnet round 1: 1 H, 2 M → fixed (D372 allowlist + refusal exception; D373 classes/races/professions/encounters sections). Round 2: 0 H, 1 M → fixed (D374), verified myself. Q104 now built in full.
+- **Where I stopped (`wip/MX.6`, base 727ff1e, tip c6423dd; main merged in at 1efc6c1):** next: `npm run build`, run `e2e/MX.6.spec.ts`, MX.5, M9.3, MW.3 (the e2e was green at 90795ea; the later commits change engine content sections, the dock prompt and the refusal only), merge into main (`git merge origin/main` first), check MX.6, log the round-1/2 Lows (old-answer Preview replaces Import content without asking; canary checks bestiary names only) in the QUALITY backlog. Then QF.77–QF.80, then MX.A.
+- Tests: `npm run check` 2310 on wip/MX.6 (c6423dd); MX.6 e2e green at 90795ea (fork and reviewer); full e2e not run this run. Engine coverage not read (content sections added; engine content tests green).
 - Open `wip/*` branches: `wip/MX.6`. Blockers: none.
