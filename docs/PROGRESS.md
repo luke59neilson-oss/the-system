@@ -1,7 +1,7 @@
 # Progress
 
-**Status:** building MX (Claude dock): MX.1, QF.75, QF.76 checked 2026-11-29; MX.2 built on `wip/MX.2`, review round 1 fixes in progress.
-**Next item:** resume `wip/MX.2` (fix its e2e, the two open Mediums, then review round 2), then MX.3.
+**Status:** building MX (Claude dock): MX.1, MX.2, QF.75, QF.76 checked 2026-11-29; MX.3 built in part on `wip/MX.3`.
+**Next item:** resume `wip/MX.3` (lookup and transcript-search tools, session notes and change history in the context), then its sonnet review, then MX.4.
 **Blockers:** none
 
 ## Run log
@@ -1765,4 +1765,13 @@ next item, blockers. -->
 - **Where I stopped (`wip/MX.2`, base 343b4f9, tip 0933e15):** at the tip, `e2e/MX.2.spec.ts` fails at its first line check: "Looking at: Home · Bestiary · Bestiary entry: new" instead of "Looking at: Home". The bestiary's new-entry form counts as touched on Home because its report changes as state loads. It also failed with the original touch rule restored, so first confirm whether 860a4be itself passes here, then bisect to 3a456a9. Next steps: (1) fix it so a form's report changing from live state (not the GM's focus or unsaved edits) never makes it current. That is also round 1's Medium "live updates steal the dock" (`apps/web/src/gm/pageContext.ts` `report()`). (2) Round 1's other Medium: a form the GM opens without focus is not shown. An attempt that counts a form's first report broke the e2e and was reverted (0933e15). (3) Add a unit test per fix, run check + MX.1/MX.2/ME.3/ME.5 e2e, then sonnet round 2 (required: round 1 had a High).
 - Tests: `npm run check` 2205 unit green at QF.76; QF.76 spec 6/6. MX.2 e2e red at the wip tip (above). Full e2e started but stopped at 68/189 (all passing) because it could not finish before 52. Engine coverage not read.
 - Open `wip/*` branches: `wip/MX.2`. Blockers: none.
+
+### Run · 2026-11-29 23:06–23:55 UTC (close-out at minute 43)
+- Close-out at minute 43; ended at minute 49 (hand-off at 44, then let the full e2e run until 49).
+- Preflight: no `add_repo` tool; repo at /home/claude/the-system (`npm run sync`: main at 08668d2). Lock pushed cleanly (run id field left blank: no `xxd`); vitest 5.1.2; reviewer sonnet works (worktree, Agent blocks: the MX.2 round-2 review and the MX.3 build fork ran as one parallel batch). No new answers. CI on main green at 4005a6a. Hour 23: no sweep, no efficiency check.
+- Finished: **MX.2** (page context). Root cause of the wip's red e2e: the canary typed into the class form before the demo's state arrived on the socket, and the campaign switch replaces the console (correct), so the typing vanished; the spec now waits for the demo state. Round-1 Mediums fixed with D351 (only focus or a record opened in a form makes it current). Sonnet round 2 (0 H, 2 M, 3 L) fixed with D354 (hidden-tab forms never count; Evolutions steps form is the record). Merged to main at 445ed6f.
+- MX.3 (build fork, then me): campaign context builder with private journals excluded via `projectForGm`, index mode above `DOCK_CONTEXT_SETTINGS` budget with `lookupRecord`, bounded `searchTranscript`, cache marker on the context block, Voice and style window (Draft from the campaign, Save; e2e + screenshot), cache-token pricing, each answer's cost and the dock's spend line (D355, resets per session). D352, D353, D355; Q103.
+- **Where I stopped (`wip/MX.3`, base 1b1bfee, tip 0c846b0, main merged in):** (1) the model cannot yet call the lookup / transcript-search tools: add `tools` to `AiRequest`/`AnthropicClient`, loop on `stop_reason: tool_use` a few rounds running `lookupRecord`/`searchTranscript`, sum usage, send `DOCK_TOOLS` only in index mode; unit-test with a fake fetch. (2) Session notes, recaps and the change history are not in the context yet (DESIGN §11a list). (3) Then sonnet round 1. Check 2232 green and MX.2/MX.3 e2e green at 0c846b0.
+- Tests: `npm run check` 2221 unit green at MX.2 (main); MX.1/MX.2/ME.3/ME.5 e2e 9/9. Full e2e started on main after the merge (shared `ConsoleTabs` changed): 141/189 passing, 0 failures when stopped at minute 49 for the 52-minute limit (latency project not reached); CI runs it in full. Engine coverage not read (no engine change).
+- Open `wip/*` branches: `wip/MX.3`. Blockers: none.
 
