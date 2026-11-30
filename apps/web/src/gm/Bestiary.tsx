@@ -121,7 +121,11 @@ export function Bestiary({ client, state }: { client: LiveClient; state: Campaig
     e.grade === null || e.level === null ? 'no grade' : `(${e.grade}) lvl ${e.level}`;
 
   // MX.2: the Claude dock sees this form, unsaved edits included.
-  const touchContext = useReportContext(bestiaryContext(draft, current, state));
+  // MX.5 (D364): the dock may put text into the unsaved text fields.
+  const touchContext = useReportContext(bestiaryContext(draft, current, state), {
+    keys: ['name', 'label', 'level', 'text', 'notes'],
+    write: (values) => setDraft((d) => ({ ...d, ...values })),
+  });
   return (
     <section onFocusCapture={touchContext} className="window bestiary" aria-labelledby="bestiary">
       <h2 id="bestiary">Bestiary and NPCs</h2>

@@ -13,6 +13,9 @@ import {
   type ChatEvent,
   type ChatView,
 } from './dockChatModel';
+import { DockDraft } from './DockDraft';
+import { placeOf } from './dockDraftModel';
+import { displayAnswer } from './dockDraftModel';
 import { describeContext, type PageContext } from './pageContext';
 import { splitLines } from './quickModel';
 import { dockCostLine, type Spend } from './spend';
@@ -54,6 +57,10 @@ export function DockChat({ gmKey, context }: { gmKey: string; context: PageConte
   const [note, setNote] = useState<string | null>(null);
   const [renaming, setRenaming] = useState<string | null>(null);
   const [confirmDelete, setConfirmDelete] = useState(false);
+  // Review round 2 (D368): where the GM was when the last question was sent.
+  // The answer's Insert or Fill belongs to that form and record; an answer
+  // from an opened (earlier) thread has none here, so it offers nothing.
+  const [askedAt, setAskedAt] = useState<string | null>(null);
   const abort = useRef<AbortController | null>(null);
   const log = useRef<HTMLDivElement | null>(null);
 
@@ -81,6 +88,7 @@ export function DockChat({ gmKey, context }: { gmKey: string; context: PageConte
       abort.current?.abort();
       abort.current = null;
       setCurrent(id);
+      setAskedAt(null);
       setRenaming(null);
       setConfirmDelete(false);
       if (id === null) {
@@ -154,6 +162,7 @@ export function DockChat({ gmKey, context }: { gmKey: string; context: PageConte
     const controller = new AbortController();
     abort.current?.abort();
     abort.current = controller;
+    setAskedAt(placeOf(context));
     setView((v) => askChat(v, question, exchange));
     setMessage('');
     const fold = (e: ChatEvent) => setView((v) => foldChat(v, e));
@@ -351,13 +360,26 @@ export function DockChat({ gmKey, context }: { gmKey: string; context: PageConte
                 i === lastAnswer && view.pending === null ? 'claude-dock-answer' : undefined
               }
             >
-              {m.text}
+              {m.role === 'assistant' ? displayAnswer(m.text) : m.text}
             </p>
             {m.stopped && (
               <p className="muted claude-dock-stopped">
                 {m.text === '' ? 'Stopped before any answer came.' : 'Stopped before the end.'}
               </p>
             )}
+            {m.role === 'assistant' &&
+              i === lastAnswer &&
+              view.pending === null &&
+              !m.stopped &&
+              view.messages[i - 1]?.role === 'user' && (
+                <DockDraft
+                  key={`${i}:${m.text}`}
+                  question={view.messages[i - 1]!.text}
+                  answer={m.text}
+                  context={context}
+                  askedAt={askedAt}
+                />
+              )}
             {m.costLine && i === lastAnswer && (
               <p className="claude-dock-cost" data-testid="claude-dock-cost">
                 {m.costLine}

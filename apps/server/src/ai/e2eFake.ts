@@ -85,7 +85,7 @@ export function e2eFakeClient(key: () => string | null, models: () => AiModelSet
           failedOnce.add(last);
           return Promise.reject(new AiError('Fake network trouble: try again', 'network'));
         }
-        const text = `Fake Claude received:\n${last}`;
+        const text = e2eDockDraft(last) ?? `Fake Claude received:\n${last}`;
         const model = request.model ?? models().strong;
         const usage = { inputTokens: 300, outputTokens: 40 };
         if (!request.onText) return Promise.resolve({ text, model, usage });
@@ -387,4 +387,34 @@ export function e2eQuickResponse(prompt: string, role: 'fast' | 'strong'): strin
     `- Instruction: ${instruction}`,
     '- A pale glow pulses under the skin of the canyon',
   ].join('\n');
+}
+
+/**
+ * MX.5, TEST ONLY: a dock question holding "DESCRIBE" gets a one-field draft
+ * (Insert); one holding "FILL NPC" gets a fill block for the NPC form.
+ */
+export function e2eDockDraft(prompt: string): string | null {
+  const asks = prompt.slice(prompt.lastIndexOf('The GM asks:'));
+  if (asks.includes('DESCRIBE'))
+    return 'Reef archers who loose arrows with the tide at their backs.';
+  if (asks.includes('FILL NPC')) {
+    return (
+      'Here is a river bandit for this form.\n\n```json\n' +
+      JSON.stringify(
+        {
+          fill: {
+            Name: 'Marrow Fen',
+            'Player label': 'Hooded bandit',
+            'Identify text': 'A bandit of the river crossing, quick with a hooked knife.',
+            'GM notes': 'Owes the ferryman; will sell out his crew for safe passage.',
+            Level: '7',
+          },
+        },
+        null,
+        2,
+      ) +
+      '\n```'
+    );
+  }
+  return null;
 }

@@ -1703,7 +1703,7 @@ DESIGN §11a. After MW.
   *Accept:* unit tests of the thread store; e2e with the fake model: ask,
   watch it stream, start a new chat, restart the app and the threads are
   still there.
-- [ ] **MX.5 Insert and Fill.** **Insert into <field>** (replace or append,
+- [x] **MX.5 Insert and Fill.** **Insert into <field>** (replace or append,
   Undo); **Fill this form** (before/after list, untick fields, Apply into
   the unsaved form, Undo all); never saves. *Accept:* unit tests (matching a
   draft to the form's fields; undo); e2e: on the class form ask for a

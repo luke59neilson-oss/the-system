@@ -4273,3 +4273,76 @@ ol.change-log li.undone .change-text {
   display: grid;
   gap: 2px;
 }
+
+/* MX.5: Insert into <field> and the Fill list under the newest answer. */
+.claude-dock-draft {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+}
+.claude-dock-draft > p {
+  margin: 0;
+  flex-basis: 100%;
+}
+.claude-dock-fill-title {
+  font-weight: 600;
+}
+.claude-dock-fill {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: 6px;
+  flex-basis: 100%;
+}
+.claude-dock-fill li {
+  display: grid;
+  gap: 1px;
+  padding: 4px 8px;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+}
+.claude-dock-fill li p {
+  margin: 0;
+  overflow-wrap: anywhere;
+  /* MX.5 review (M3): long values show two lines; the full text is the
+     tooltip and goes into the form whole. */
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  line-clamp: 2;
+  overflow: hidden;
+  font-size: 0.92em;
+}
+/* MX.5 review (M3): Apply stays in view at the bottom of the dock's log while
+   the Fill list scrolls under it. */
+.claude-dock-fill-actions {
+  position: sticky;
+  /* The log has 4px of bottom padding; cover it so no text shows below. */
+  bottom: -4px;
+  flex-basis: 100%;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  padding: 6px 0;
+  background: #101727;
+  box-shadow: 0 -6px 8px -6px rgba(0, 0, 0, 0.6);
+}
+.claude-dock-fill-actions > p {
+  margin: 0;
+  flex-basis: 100%;
+}
+.claude-dock-fill label {
+  margin: 0;
+  font-weight: 600;
+}
+.claude-dock-fill input[type='checkbox'] {
+  width: auto;
+  margin: 0;
+  flex: none;
+}
+.claude-dock-before {
+  color: var(--muted);
+}
