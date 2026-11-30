@@ -20,6 +20,8 @@ export interface DockContextSettings {
   readonly searchMaxHits: number;
   /** Most transcript characters one search returns. */
   readonly searchMaxChars: number;
+  /** Most change-history rows sent (the newest; D357). */
+  readonly changeHistoryMax: number;
 }
 
 export const DOCK_CONTEXT_SETTINGS: DockContextSettings = {
@@ -28,7 +30,37 @@ export const DOCK_CONTEXT_SETTINGS: DockContextSettings = {
   lookupMax: 5,
   searchMaxHits: 20,
   searchMaxChars: 8_000,
+  changeHistoryMax: 300,
 };
+
+/**
+ * MX.3 (D357): one play session as the dock sees it: the session record plus
+ * the co-DM's running notes and its end-of-session summary (the recap). Read
+ * by the server from the GM-only notes files; pure data here.
+ */
+export interface SessionContext {
+  readonly number: number;
+  readonly startedAt: string;
+  readonly endedAt: string | null;
+  readonly startDay: number;
+  readonly endDay: number | null;
+  readonly notes: readonly string[];
+  readonly summary: unknown;
+}
+
+/** MX.3 (D357): one change-history row (the GM's change log, M4.8), in words. */
+export interface ChangeContext {
+  readonly at: string;
+  readonly actor: string;
+  readonly lines: readonly string[];
+  readonly undone: boolean;
+}
+
+/** The extra GM-only material the server gathers beside the campaign state. */
+export interface ContextExtras {
+  readonly sessions?: readonly SessionContext[];
+  readonly changes?: readonly ChangeContext[];
+}
 
 /** One record of the campaign as the dock sees it. */
 export interface ContextEntry {
@@ -73,7 +105,11 @@ const NOTE_KIND: Readonly<Record<string, string>> = {
  * Every GM-visible record of the campaign, in a stable order. Starts from
  * `projectForGm`: a journal entry the player has not shared is not in it.
  */
-export function contextEntries(input: CampaignState): ContextEntry[] {
+export function contextEntries(
+  input: CampaignState,
+  extras: ContextExtras = {},
+  settings: Pick<DockContextSettings, 'changeHistoryMax'> = DOCK_CONTEXT_SETTINGS,
+): ContextEntry[] {
   const state = projectForGm(input);
   const out: ContextEntry[] = [];
   const add = (kind: string, id: string, record: unknown, extra?: Rec) =>
@@ -114,6 +150,23 @@ export function contextEntries(input: CampaignState): ContextEntry[] {
   for (const [id, c] of ordered(state.characters, state.characterOrder)) {
     add('Character', id, c, { holdings: state.holdings[id] ?? null });
   }
+  for (const s of extras.sessions ?? []) {
+    add('Session', `session-${s.number}`, { name: `Session ${s.number}`, ...s });
+  }
+  const changes = extras.changes ?? [];
+  if (changes.length > 0) {
+    const max = Math.max(0, settings.changeHistoryMax);
+    const shown = changes.slice(-max);
+    add('Change history', 'changes', {
+      name: 'Change history',
+      ...(shown.length < changes.length
+        ? { note: `The newest ${shown.length} of ${changes.length} changes` }
+        : {}),
+      rows: shown.map(
+        (r) => `${r.at} ${r.actor}: ${r.lines.join(' / ')}${r.undone ? ' (undone)' : ''}`,
+      ),
+    });
+  }
   return out;
 }
 
@@ -151,10 +204,12 @@ export function buildCampaignContext(
     /** The record the GM has open (from the page context), sent whole in index mode. */
     readonly open?: { readonly kind?: string; readonly id: string } | null;
     readonly settings?: DockContextSettings;
+    /** Session notes, recaps and the change history (D357). */
+    readonly extras?: ContextExtras;
   } = {},
 ): CampaignContext {
   const settings = options.settings ?? DOCK_CONTEXT_SETTINGS;
-  const entries = contextEntries(state);
+  const entries = contextEntries(state, options.extras, settings);
   const lead = `${voiceBlock(options.voice ?? '')}Campaign "${state.name}": everything the GM can see.\n`;
   const full = `${lead}${entries.map((e) => `## ${e.kind}: ${e.name} [${e.id}]\n${e.full}`).join('\n')}`;
   if (full.length <= settings.fullBudgetChars) return { mode: 'full', text: full, entries };

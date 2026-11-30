@@ -32,7 +32,28 @@ export interface AiRequest {
    * follow-up messages reuse it cheaply.
    */
   readonly context?: string;
+  /**
+   * MX.3 (D356): tools the model may call (the dock's lookup and transcript
+   * search, index mode only), in the Messages API's tool format. The live
+   * client runs them with `runTool` and sends the results back, at most
+   * `maxToolRounds` times; the reply's usage is the sum over every round.
+   */
+  readonly tools?: readonly AiTool[];
+  /** Runs one tool call; the returned text goes back to the model as its result. */
+  readonly runTool?: (name: string, input: unknown) => string;
+  /** Most tool rounds before the model must answer (default `MAX_TOOL_ROUNDS`). */
+  readonly maxToolRounds?: number;
 }
+
+/** MX.3: a tool in the Messages API's format. */
+export interface AiTool {
+  readonly name: string;
+  readonly description: string;
+  readonly input_schema: unknown;
+}
+
+/** MX.3 (D356): tool rounds one dock answer may take before it must answer. */
+export const MAX_TOOL_ROUNDS = 4;
 
 export interface AiUsage {
   readonly inputTokens: number;

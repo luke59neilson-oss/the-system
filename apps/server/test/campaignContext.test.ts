@@ -219,3 +219,42 @@ describe('prompt caching (MX.3)', () => {
     expect(counter.snapshot()).toMatchObject({ calls: 1, inputTokens: 3_000_000, dollars: 4.7 });
   });
 });
+
+describe('sessions and the change history in the context (MX.3, D357)', () => {
+  it('lists each session with its notes and recap, and caps the change history at the newest rows', () => {
+    const changes = Array.from({ length: 5 }, (_, i) => ({
+      at: `2026-11-30T00:0${i}:00Z`,
+      actor: 'gm',
+      lines: [`change ${i}`],
+      undone: i === 4,
+    }));
+    const entries = contextEntries(
+      base(),
+      {
+        sessions: [
+          {
+            number: 1,
+            startedAt: 'a',
+            endedAt: null,
+            startDay: 1,
+            endDay: null,
+            notes: ['NOTE-1'],
+            summary: { whatHappened: 'RECAP-1' },
+          },
+        ],
+        changes,
+      },
+      { changeHistoryMax: 2 },
+    );
+    const session = entries.find((e) => e.kind === 'Session')!;
+    expect(session).toMatchObject({ id: 'session-1', name: 'Session 1' });
+    expect(session.full).toContain('NOTE-1');
+    expect(session.full).toContain('RECAP-1');
+    const history = entries.find((e) => e.kind === 'Change history')!;
+    expect(history.full).not.toContain('change 2');
+    expect(history.full).toContain('change 3');
+    expect(history.full).toContain('change 4 (undone)');
+    expect(history.full).toContain('The newest 2 of 5 changes');
+    expect(contextEntries(base()).some((e) => e.kind === 'Change history')).toBe(false);
+  });
+});

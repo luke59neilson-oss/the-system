@@ -7,11 +7,22 @@
 import { existsSync } from 'node:fs';
 import path from 'node:path';
 import type { FastifyInstance } from 'fastify';
-import type { CampaignState } from '@the-system/engine';
+import { updateChangeLog, type CampaignState, type ChangeLogCache } from '@the-system/engine';
 import { z } from 'zod';
 import { AiError, SpendCounter, costOf, counted, type AiClient, type AiRequest } from './client';
-import { buildCampaignContext, DOCK_CONTEXT_SETTINGS } from './campaignContext';
-import { draftsDir } from './practiceRoutes';
+import {
+  buildCampaignContext,
+  DOCK_CONTEXT_SETTINGS,
+  DOCK_TOOLS,
+  lookupRecord,
+  searchTranscript,
+  type CampaignContext,
+  type ContextExtras,
+  type SessionContext,
+} from './campaignContext';
+import { draftsDir, readTranscript } from './practiceRoutes';
+import { NotesStore, type SessionNotesFile } from './sessionNotes';
+import type { TranscriptLine } from '../speech/transcript';
 import { readJsonFile, writeJsonFile } from './jsonFile';
 import type { CampaignStore } from '../store';
 
@@ -33,6 +44,91 @@ export function readVoice(store: CampaignStore): string {
   if (!existsSync(file)) return '';
   const v = (readJsonFile(file, 'Voice and style') as { text?: unknown } | null)?.text;
   return typeof v === 'string' ? v : '';
+}
+
+/**
+ * MX.3 (D357): session notes and recaps (the co-DM's notes files) and the
+ * change history (the GM's change log, whose note rows never carry a note's
+ * title or text, so a private journal stays out). A damaged notes file is
+ * left out rather than failing the request.
+ */
+export function gatherExtras(
+  store: CampaignStore,
+  state: CampaignState,
+  changeLog?: () => ChangeLogCache | null,
+): ContextExtras {
+  const notes = new NotesStore(draftsDir(store));
+  const sessions: SessionContext[] = (state.sessions ?? []).map((s) => {
+    let file: SessionNotesFile = { readUpTo: 0, notes: [], summary: null };
+    try {
+      file = notes.read(s.number);
+    } catch {
+      // Damaged file: the session is still listed, without its notes.
+    }
+    return {
+      number: s.number,
+      startedAt: s.startedAt,
+      endedAt: s.endedAt,
+      startDay: s.startDay,
+      endDay: s.endDay,
+      notes: file.notes,
+      summary: file.summary,
+    };
+  });
+  const rows = changeLog?.()?.rows ?? [];
+  return {
+    sessions,
+    changes: rows.map((r) => ({
+      at: r.at,
+      actor: r.actor,
+      lines: r.lines,
+      undone: r.undoneBy !== null,
+    })),
+  };
+}
+
+/** Every session's transcript lines, oldest session first (searched, never sent whole). */
+export function allTranscripts(store: CampaignStore, state: CampaignState): TranscriptLine[] {
+  return (state.sessions ?? []).flatMap((s) => {
+    try {
+      return readTranscript(store, s.number);
+    } catch {
+      return [];
+    }
+  });
+}
+
+/**
+ * MX.3 (D356): in index mode the model gets the lookup and transcript-search
+ * tools; their results are bounded (DOCK_CONTEXT_SETTINGS).
+ */
+export function dockTools(
+  ctx: CampaignContext,
+  transcript: () => readonly TranscriptLine[],
+): Pick<AiRequest, 'tools' | 'runTool'> {
+  if (ctx.mode !== 'index') return {};
+  return {
+    tools: DOCK_TOOLS,
+    runTool: (name, input) => {
+      const query =
+        typeof (input as { query?: unknown } | null)?.query === 'string'
+          ? (input as { query: string }).query
+          : '';
+      if (name === 'lookup_record') {
+        const found = lookupRecord(ctx.entries, query);
+        return found.length === 0
+          ? `No record matches "${query}".`
+          : found.map((e) => `## ${e.kind}: ${e.name} [${e.id}]\n${e.full}`).join('\n');
+      }
+      if (name === 'search_transcript') {
+        const hits = searchTranscript(transcript(), query);
+        return hits.length === 0
+          ? `Nothing said at the table matches "${query}".`
+          : hits.map((h) => `${h.at} ${h.speaker ?? '(unnamed)'}: ${h.text}`).join('\n');
+      }
+      return `There is no tool called ${name}.`;
+    },
+  };
 }
 
 export function buildDockRequest(page: string, message: string, context?: string): AiRequest {
@@ -72,6 +168,8 @@ export function registerDockRoutes(
     active?: () => { store: CampaignStore } | null;
     /** The running play session's id; the dock's line starts again with each one. */
     sessionId?: () => string | null;
+    /** Context sizes (tests make the budget small to reach index mode). */
+    settings?: typeof DOCK_CONTEXT_SETTINGS;
   },
 ): void {
   // MX.3: the dock's own line on the spend counter (the session total counts it
@@ -100,15 +198,26 @@ export function registerDockRoutes(
     const state = a?.store.campaign.state;
     return a && state ? { store: a.store, state } : null;
   };
-  const contextOf = (c: { store: CampaignStore; state: CampaignState } | null, page: string) => {
-    if (!c) return undefined;
+  // The change log, extended event by event like the GM's own (QF.13).
+  const changeLogs = new WeakMap<CampaignStore, ChangeLogCache>();
+  const changeLogOf = (store: CampaignStore) => () => {
+    if (!Array.isArray(store.campaign?.events)) return null;
+    const cache = updateChangeLog(changeLogs.get(store) ?? null, store.campaign);
+    changeLogs.set(store, cache);
+    return cache;
+  };
+  const contextOf = (
+    c: { store: CampaignStore; state: CampaignState },
+    page?: string,
+  ): CampaignContext => {
     // The open record, for index mode: the page block's "Record: <kind> id <id>" line.
-    const id = /^Record: .+ id (\S+)$/mu.exec(page)?.[1];
+    const id = page === undefined ? undefined : /^Record: .+ id (\S+)$/mu.exec(page)?.[1];
     return buildCampaignContext(c.state, {
-      voice: readVoice(c.store),
+      voice: page === undefined ? '' : readVoice(c.store),
       open: id ? { id } : null,
-      settings: DOCK_CONTEXT_SETTINGS,
-    }).text;
+      settings: options.settings ?? DOCK_CONTEXT_SETTINGS,
+      extras: gatherExtras(c.store, c.state, changeLogOf(c.store)),
+    });
   };
 
   app.get('/api/gm/ai/dock/voice', (_request, reply) => {
@@ -133,11 +242,13 @@ export function registerDockRoutes(
     const c = campaign();
     if (!c) return reply.code(404).send({ error: 'No campaign open' });
     try {
+      const draftCtx = contextOf(c);
       const answer = await client.complete({
         role: 'strong',
         system:
           'You are Claude, helping a game master keep one voice across a LitRPG tabletop campaign.',
-        context: buildCampaignContext(c.state, { settings: DOCK_CONTEXT_SETTINGS }).text,
+        context: draftCtx.text,
+        ...dockTools(draftCtx, () => allTranscripts(c.store, c.state)),
         messages: [
           {
             role: 'user',
@@ -166,13 +277,12 @@ export function registerDockRoutes(
     const parsed = body.safeParse(request.body);
     if (!parsed.success) return reply.code(400).send({ error: 'Send { page, message }' });
     try {
-      const answer = await client.complete(
-        buildDockRequest(
-          parsed.data.page,
-          parsed.data.message,
-          contextOf(campaign(), parsed.data.page),
-        ),
-      );
+      const c = campaign();
+      const ctx = c ? contextOf(c, parsed.data.page) : null;
+      const answer = await client.complete({
+        ...buildDockRequest(parsed.data.page, parsed.data.message, ctx?.text),
+        ...(c && ctx ? dockTools(ctx, () => allTranscripts(c.store, c.state)) : {}),
+      });
       return {
         text: answer.text,
         // MX.3: this message's cost, and the dock's line on the spend counter.
