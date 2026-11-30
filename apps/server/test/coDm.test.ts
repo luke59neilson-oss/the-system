@@ -48,6 +48,11 @@ describe('co-DM settings routes', () => {
       makeClient: (key) => {
         fake = new FixtureAiClient([
           { match: 'Connection test', text: 'ready', usage: { inputTokens: 20, outputTokens: 1 } },
+          {
+            match: 'Dock spend probe',
+            text: 'Level 4.',
+            usage: { inputTokens: 30, outputTokens: 3 },
+          },
         ]);
         // The fake answers only when a key is set, like the live client.
         return {
@@ -101,6 +106,7 @@ describe('co-DM settings routes', () => {
       saveBlocked: null,
       models: { fast: 'claude-haiku-5-5', strong: 'claude-sonnet-5-5' },
       spend: { calls: 0, inputTokens: 0, outputTokens: 0, dollars: 0 },
+      dockSpend: { calls: 0, inputTokens: 0, outputTokens: 0, dollars: 0 },
     });
   });
 
@@ -119,6 +125,27 @@ describe('co-DM settings routes', () => {
       status: { spend: { calls: 1, inputTokens: 20, outputTokens: 1 } },
     });
     expect(fake.requests[0]?.role).toBe('fast');
+  });
+
+  it("the settings reply carries the dock's line of the shared counter (QF.80)", async () => {
+    const before = (await gm('GET', '/api/gm/ai')).json() as {
+      spend: { calls: number };
+      dockSpend: { calls: number };
+    };
+    const asked = await gm('POST', '/api/gm/ai/dock', {
+      page: 'Page: Home',
+      message: 'Dock spend probe',
+    });
+    expect(asked.statusCode, asked.body).toBe(200);
+    const after = (await gm('GET', '/api/gm/ai')).json() as {
+      spend: { calls: number; dollars: number };
+      dockSpend: { calls: number; dollars: number; inputTokens: number };
+    };
+    // The dock's call counts in the session total and on the dock's own line.
+    expect(after.spend.calls).toBe(before.spend.calls + 1);
+    expect(after.dockSpend.calls).toBe(before.dockSpend.calls + 1);
+    expect(after.dockSpend.inputTokens).toBeGreaterThanOrEqual(30);
+    expect(after.dockSpend.dollars).toBeLessThanOrEqual(after.spend.dollars);
   });
 
   it('sets the models and checks their ids', async () => {

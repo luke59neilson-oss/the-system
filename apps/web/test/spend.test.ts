@@ -2,6 +2,10 @@
 import { describe, expect, it } from 'vitest';
 import {
   dockCostLine,
+  dockSpendLine,
+  keepDock,
+  announceSpend,
+  startSpendListen,
   SPEND_POLL_MS,
   shouldPollSpend,
   shownSpend,
@@ -108,5 +112,76 @@ describe('the dock cost line (MX.3)', () => {
     expect(dockCostLine(0.01, { calls: 3, dollars: 1.234 })).toBe(
       'This answer: $0.010 · Dock: $1.23 · 3 calls',
     );
+  });
+});
+
+describe("the dock's line on the counter (QF.80)", () => {
+  it('reads "Dock:" with the dock tally', () => {
+    expect(dockSpendLine({ calls: 0, dollars: 0 })).toBe('Dock: $0.000 · 0 calls');
+    expect(dockSpendLine({ calls: 1, dollars: 0.0042 })).toBe('Dock: $0.004 · 1 call');
+    expect(dockSpendLine({ calls: 3, dollars: 1.234 })).toBe('Dock: $1.23 · 3 calls');
+  });
+  it('a reread carries the dock tally from the laptop', async () => {
+    const seen: Spend[] = [];
+    const ticks: (() => void)[] = [];
+    startSpendPoll('k', true, (s) => seen.push(s), {
+      fetch: () =>
+        Promise.resolve({
+          ok: true,
+          json: () =>
+            Promise.resolve({
+              spend: { calls: 3, dollars: 0.5, inputTokens: 1 },
+              dockSpend: { calls: 1, dollars: 0.2, inputTokens: 1 },
+            }),
+        }),
+      setInterval: (tick) => ticks.push(tick),
+      clearInterval: () => undefined,
+    });
+    ticks[0]!();
+    await new Promise((r) => setTimeout(r, 0));
+    expect(seen).toEqual([{ calls: 3, dollars: 0.5, dock: { calls: 1, dollars: 0.2 } }]);
+  });
+  it('a seed without the dock tally keeps the last one', () => {
+    const prev = { calls: 2, dollars: 0.2, dock: { calls: 1, dollars: 0.1 } };
+    expect(keepDock({ calls: 3, dollars: 0.3 }, prev)).toEqual({
+      calls: 3,
+      dollars: 0.3,
+      dock: { calls: 1, dollars: 0.1 },
+    });
+    const fresh = { calls: 3, dollars: 0.3, dock: { calls: 2, dollars: 0.2 } };
+    expect(keepDock(fresh, prev)).toBe(fresh);
+    expect(keepDock({ calls: 1, dollars: 0 }, null)).toEqual({ calls: 1, dollars: 0 });
+  });
+});
+
+describe('a dock answer rereads the counter at once (QF.80)', () => {
+  it('rereads once per announcement, and not after stop', async () => {
+    const target = new EventTarget();
+    const urls: string[] = [];
+    const seen: Spend[] = [];
+    const stop = startSpendListen('k', (s) => seen.push(s), {
+      target,
+      fetch: (url) => {
+        urls.push(url);
+        return Promise.resolve({
+          ok: true,
+          json: () =>
+            Promise.resolve({
+              spend: { calls: 2, dollars: 0.1 },
+              dockSpend: { calls: 1, dollars: 0.05 },
+            }),
+        });
+      },
+    });
+    expect(urls).toEqual([]);
+    announceSpend(target);
+    await new Promise((r) => setTimeout(r, 0));
+    expect(urls).toEqual(['/api/gm/ai']);
+    expect(seen).toEqual([{ calls: 2, dollars: 0.1, dock: { calls: 1, dollars: 0.05 } }]);
+    stop();
+    announceSpend(target);
+    await new Promise((r) => setTimeout(r, 0));
+    expect(urls).toHaveLength(1);
+    expect(seen).toHaveLength(1);
   });
 });

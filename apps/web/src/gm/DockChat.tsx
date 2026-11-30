@@ -19,7 +19,7 @@ import { placeOf } from './dockDraftModel';
 import { displayAnswer } from './dockDraftModel';
 import { describeContext, type PageContext } from './pageContext';
 import { splitLines } from './quickModel';
-import { dockCostLine, type Spend } from './spend';
+import { announceSpend, dockCostLine, type Spend } from './spend';
 
 // MX.4 (DESIGN §11a "Chat"): streamed answers in per-campaign threads (New
 // chat, the list of earlier ones, rename, delete), the dock's own model, and
@@ -219,6 +219,8 @@ export function DockChat({
                 : {}),
             });
             if (event.unsaved) setNote(event.unsaved);
+            // QF.80: the spend lines in co-DM settings and the panel reread now.
+            if (event.replayed !== true) announceSpend();
             void loadList().catch(() => undefined);
           } else if (event.type === 'error') {
             ended = true;

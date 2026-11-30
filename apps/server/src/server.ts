@@ -378,6 +378,7 @@ export async function createServer(options: CreateServerOptions): Promise<Fastif
       active: () => active,
       sessionId: () => active?.store.campaign.state?.currentSession ?? null,
       settingsDir: dockCoDm.dir,
+      dockSpend: dockCoDm.dockSpend,
       ...(options.now ? { now: options.now } : {}),
     });
     // MC.8: suggestion chips from the recent transcript (counted in the spend counter).

@@ -1,8 +1,8 @@
-import { useEffect, useState, type FormEvent } from 'react';
+import { useEffect, useMemo, useState, type FormEvent } from 'react';
 import { CAMPAIGN_CHANGED } from './campaignsModel';
 import { DockShortcutSetting } from './DockShortcut';
 import { QuickResponseSettings } from './QuickResponseSettings';
-import { shouldPollSpend, spendLine, useLiveSpend } from './spend';
+import { dockSpendLine, shouldPollSpend, spendLine, useLiveSpend } from './spend';
 
 interface CoDmStatus {
   hasKey: boolean;
@@ -10,6 +10,8 @@ interface CoDmStatus {
   saveBlocked: 'no-desktop' | 'no-encryption' | null;
   models: { fast: string; strong: string };
   spend: { calls: number; inputTokens: number; outputTokens: number; dollars: number };
+  /** QF.80: the dock's line on the shared counter (absent from an older laptop). */
+  dockSpend?: { calls: number; dollars: number };
 }
 
 /**
@@ -45,7 +47,19 @@ export function CoDmSettings({ gmKey, campaignName }: { gmKey: string; campaignN
   const [strong, setStrong] = useState('');
   const [message, setMessage] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
-  const spend = useLiveSpend(gmKey, shouldPollSpend(status), status?.spend ?? null);
+  const seed = useMemo(
+    () =>
+      status
+        ? {
+            calls: status.spend.calls,
+            dollars: status.spend.dollars,
+            ...(status.dockSpend ? { dock: status.dockSpend } : {}),
+          }
+        : null,
+    [status],
+  );
+  const spend = useLiveSpend(gmKey, shouldPollSpend(status), seed);
+  const dock = spend?.dock ?? status?.dockSpend ?? null;
 
   const call = async (method: string, url: string, body?: unknown): Promise<unknown> => {
     const res = await fetch(url, {
@@ -205,6 +219,7 @@ export function CoDmSettings({ gmKey, campaignName }: { gmKey: string; campaignN
             Test connection
           </button>
           <p data-testid="codm-spend">{spendLine(spend ?? status.spend)}</p>
+          {dock && <p data-testid="codm-dock-spend">{dockSpendLine(dock)}</p>}
           <DockShortcutSetting />
           {/* ML.4: keyed by id, so a campaign switch reloads the form, never saving one campaign's setup over another's. */}
           {campaignId !== null && <QuickResponseSettings key={campaignId} gmKey={gmKey} />}

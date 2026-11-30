@@ -17,7 +17,7 @@ import {
   slotForKey,
 } from './quickModel';
 import { SessionNotes } from './SessionNotes';
-import { spendLine, useLiveSpend, type Spend } from './spend';
+import { dockSpendLine, keepDock, spendLine, useLiveSpend, type Spend } from './spend';
 
 /** The kinds the server's generate route takes (MC.2, DESIGN §11). */
 const KINDS = [
@@ -135,11 +135,24 @@ export function CoDmPanel({
         file?: unknown;
         preview?: PreviewSummary;
         idea?: UsedIdea | null;
-        status?: { spend: { dollars: number; calls: number } };
+        status?: {
+          spend: { dollars: number; calls: number };
+          dockSpend?: { dollars: number; calls: number };
+        };
       };
       if (data.status) {
         const s = data.status.spend;
-        setSeedSpend({ calls: s.calls, dollars: s.dollars });
+        const d = data.status.dockSpend;
+        setSeedSpend((prev) =>
+          keepDock(
+            {
+              calls: s.calls,
+              dollars: s.dollars,
+              ...(d ? { dock: { calls: d.calls, dollars: d.dollars } } : {}),
+            },
+            prev,
+          ),
+        );
         setReady(true);
       }
       if (!res.ok || data.file === undefined) {
@@ -176,7 +189,7 @@ export function CoDmPanel({
         gmKey={gmKey}
         picked={picked}
         onSpend={(s) => {
-          setSeedSpend(s);
+          setSeedSpend((prev) => keepDock(s, prev));
           setReady(true);
         }}
         {...(client
@@ -294,6 +307,7 @@ export function CoDmPanel({
         </p>
       )}
       {spend && <p data-testid="codm-panel-spend">{spendLine(spend)}</p>}
+      {spend?.dock && <p data-testid="codm-panel-dock-spend">{dockSpendLine(spend.dock)}</p>}
       {draft !== null && (
         <details>
           <summary>Edit the generated content</summary>

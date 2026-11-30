@@ -53,6 +53,8 @@ export interface CoDmStatus {
   readonly saveBlocked: 'no-desktop' | 'no-encryption' | null;
   readonly models: AiModelSettings;
   readonly spend: SpendSnapshot;
+  /** QF.80 (D355): the dock's own line on the shared counter (the total counts it too). */
+  readonly dockSpend: SpendSnapshot;
 }
 
 export class CoDm {
@@ -60,6 +62,11 @@ export class CoDm {
   /** The OS app-data folder the co-DM keeps its settings in. */
   readonly dir: string;
   readonly spend = new SpendCounter();
+  /**
+   * QF.80: the Claude dock's line on the shared counter. The dock routes count
+   * into it; it starts again with each play session, like the total (D355).
+   */
+  readonly dockSpend = new SpendCounter();
   /** Every AI call goes through this; each reply is counted. */
   readonly client: AiClient;
   private models: AiModelSettings;
@@ -99,6 +106,7 @@ export class CoDm {
     if (now !== this.countedFor) {
       this.countedFor = now;
       this.spend.reset();
+      this.dockSpend.reset();
     }
   }
 
@@ -111,6 +119,7 @@ export class CoDm {
       saveBlocked: this.keys.whyCannotSave(),
       models: this.models,
       spend: this.spend.snapshot(),
+      dockSpend: this.dockSpend.snapshot(),
     };
   }
 

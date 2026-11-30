@@ -242,12 +242,17 @@ export function registerDockRoutes(
     settingsDir?: string;
     /** MX.4: the thread store's clock (tests). */
     now?: () => number;
+    /**
+     * QF.80: the dock's line on the shared spend counter (the co-DM's, so its
+     * settings reply carries it); a counter of its own when not given.
+     */
+    dockSpend?: SpendCounter;
   },
 ): void {
   // MX.3: the dock's own line on the spend counter (the session total counts it
   // too); like the session total, it starts again when a new session (or none)
   // is running.
-  const dockSpend = new SpendCounter();
+  const dockSpend = options.dockSpend ?? new SpendCounter();
   const sessionNow = options.sessionId ?? (() => null);
   let countedFor = sessionNow();
   const followSession = () => {
