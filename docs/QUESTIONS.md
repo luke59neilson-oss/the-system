@@ -808,3 +808,13 @@ DESIGN/ROADMAP; do not re-apply them.
     folder backup carries it, but it is not a campaign record (no change
     history, not in the content-format export). Default: as built. Option:
     make it a campaign record with history, exported with the campaign.
+
+104. **Dock "Create records" for kinds the content format lacks (MX.6, D369).**
+    DESIGN §11a lists classes, races, professions, lore notes and story ideas
+    among what the dock creates, but the import format (`docs/CONTENT-FORMAT.md`)
+    has no sections for them. Default: add optional `classes`, `races`,
+    `professions`, `loreNotes` and `ideas` sections to content format v1 (old
+    files stay valid), each checked by the same rules as the library forms
+    (per-level budgets, grades), so the dock's drafts and hand-written files
+    share one preview. Option: the dock fills a new, unsaved library form
+    instead (MX.5's Fill) for those kinds.

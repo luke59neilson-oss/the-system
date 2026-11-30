@@ -436,3 +436,54 @@ describe('dock chat: one answer at a time, Retry, stopped answers (D363)', () =>
     ]);
   });
 });
+
+describe('dock refuses changing a character’s numbers (MX.6, D369)', () => {
+  it('answers with the reason, keeps it in the chat, and never asks the model', async () => {
+    const { app, ai, store } = setup();
+    let n = 100;
+    const now = () => new Date(Date.UTC(2026, 10, 30, 13)).toISOString();
+    const r = execute(
+      store.campaign,
+      {
+        type: 'character.create',
+        id: 'jake',
+        name: 'Jake',
+        className: 'Archer',
+        classSkills: [
+          { name: 'Basic Archery', rarity: 'inferior' },
+          { name: 'Basic Stealth', rarity: 'inferior' },
+          { name: 'Archer’s Eye', rarity: 'common' },
+        ],
+      },
+      { actor: { role: 'gm' }, sessionId: null, now, newId: () => `c${++n}` },
+    );
+    if (!r.ok) throw new Error(r.error);
+    store.appendAll(r.events);
+    const created = (await app.inject({ method: 'POST', url: '/api/gm/ai/dock/threads' })).json()
+      .thread as { id: string };
+    const res = await app.inject({
+      method: 'POST',
+      url: '/api/gm/ai/dock',
+      payload: {
+        page: 'Page: Home',
+        message: 'Give Jake 500 XP',
+        thread: created.id,
+        stream: true,
+      },
+    });
+    const ev = events(res.body);
+    expect(ev.map((e) => e.type)).toEqual(['start', 'done']);
+    expect(ev[1]!.text).toContain('can’t change Jake’s XP');
+    expect(ev[1]!.cost).toBe(0);
+    expect(ev[1]!.refused).toBe(true);
+    expect(ai.seen).toHaveLength(0);
+    const thread = (await app.inject({ url: `/api/gm/ai/dock/threads/${created.id}` })).json()
+      .thread as { messages: { text: string }[] };
+    expect(thread.messages.map((m) => m.text)).toEqual([
+      'Give Jake 500 XP',
+      expect.stringContaining('can’t change Jake’s XP'),
+    ]);
+    // Jake's XP is untouched (nothing was executed).
+    expect(store.campaign.state!.characters.jake!.xp).toEqual({ class: 0, profession: 0 });
+  });
+});

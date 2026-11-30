@@ -4,6 +4,7 @@
 // to the model. One reply, no history: MX.4 adds streaming and threads and
 // MX.3 the campaign context on top of this. GM-only (under /api/gm/, behind
 // the GM key); nothing here reaches a player frame.
+import { characterChangeRefusal } from './dockRefusal';
 import { existsSync } from 'node:fs';
 import path from 'node:path';
 import { PassThrough } from 'node:stream';
@@ -547,6 +548,37 @@ export function registerDockRoutes(
       };
       const failure = (e: unknown) =>
         e instanceof AiError ? e.message : 'Claude could not answer that';
+
+      // MX.6 (D369): asked to change a character's numbers, the dock answers
+      // with the reason itself; the model is never asked, so nothing is paid.
+      const refusal = c
+        ? characterChangeRefusal(
+            message,
+            Object.values(c.state.characters).map((ch) => ch.name),
+          )
+        : null;
+      if (refusal !== null) {
+        const done = {
+          text: refusal,
+          cost: 0,
+          dock: dockSpend.snapshot(),
+          status: options.status(),
+          refused: true,
+          ...keep(refusal, 0),
+        };
+        if (stream !== true) return done;
+        void reply
+          .code(200)
+          .header('content-type', 'application/x-ndjson; charset=utf-8')
+          .header('cache-control', 'no-store')
+          .send(
+            JSON.stringify({ type: 'start', thread: threadId ?? null }) +
+              '\n' +
+              JSON.stringify({ type: 'done', ...done }) +
+              '\n',
+          );
+        return reply;
+      }
 
       if (stream !== true) {
         try {
