@@ -1128,6 +1128,36 @@ by the coordinator. Full reports with probes and file:line: `docs/reviews/2026-1
   and scans frames from a phone and a pane that join after the idea is
   added; a test that a used chip idea is not offered; both fail on the
   mutation.
+- [ ] **QF.77 A reopened Fill answer shows its proposal.** Sweep C (UX,
+  fable), confirmed in code: `displayAnswer` (`apps/web/src/gm/dockDraftModel.ts`)
+  always hides the fill block, but the before/after list draws only when
+  `askedAt` is set and the form is writable (`DockChat.tsx:363`,
+  `DockDraft.tsx:117`), so after a collapse, a restart, or on a form with no
+  writer (item, quest, place) the answer reads only "Proposed changes for
+  this form:". *Accept:* when the list cannot apply, the proposed values
+  show read-only under that line; unit test of the fallback; e2e: Fill
+  answer, collapse and reopen, the values are still readable.
+- [ ] **QF.78 Insert only for a draft that fits a field.** Sweep C (UX,
+  fable), confirmed in code: `insertTarget` falls back to the first long
+  field, so a plain answer such as "They are level 4." to "what level is
+  the party?" offers a primary "Insert into Identify text" (DESIGN §11a: "a
+  draft that fits a field"). *Accept:* Insert is offered only when the
+  question names a field or asks for text for one (description, notes and
+  the like); unit tests of both cases; MX.5 e2e still green.
+- [ ] **QF.79 Plain text in field drafts.** Sweep C (UX, fable), confirmed
+  in code: the dock prompt (`apps/server/src/ai/dockRoutes.ts` ~166-188)
+  never asks for plain text and answers render as `pre-wrap`, so live
+  Markdown (`**bold**`, `##`, `- ` lists) shows literally and Insert pastes
+  it into fields ("ready to paste", DESIGN §11a). *Accept:* the prompt asks
+  for plain text in field drafts and Insert strips basic Markdown; unit
+  tests of the strip and of the prompt text.
+- [ ] **QF.80 The dock's line on the spend counter.** Sweep C (UX, fable),
+  confirmed in code: the server keeps `dockSpend` but `CoDmSettings.tsx:207`
+  and `CoDmPanel.tsx:296` show only `spendLine`; the dock total appears only
+  under the newest answer and is lost on reopen (DESIGN §11a and D355: the
+  dock has its own line). *Accept:* both show a "Dock:" line from the
+  shared counter; unit test of the line; e2e: ask once, the line shows in
+  co-DM settings.
 
 ## MR — Luke's answers, batch 2 (2026-10-22)
 
