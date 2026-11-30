@@ -818,3 +818,5 @@ DESIGN/ROADMAP; do not re-apply them.
     (per-level budgets, grades), so the dock's drafts and hand-written files
     share one preview. Option: the dock fills a new, unsaved library form
     instead (MX.5's Fill) for those kinds.
+    Built in part (D371): an optional `ideas` section; lore notes are GM
+    notes (`gmNotes`). Classes, races and professions are still open.
