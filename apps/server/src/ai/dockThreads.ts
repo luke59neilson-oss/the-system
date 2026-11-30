@@ -138,7 +138,7 @@ export function renameThread(file: ThreadsFile, id: string, title: string): Thre
   const name = title.trim().replace(/\s+/gu, ' ');
   if (name === '') throw new Error('A chat needs a name');
   if (!findThread(file, id)) return null;
-  const clipped = name.slice(0, THREAD_TITLE_MAX);
+  const clipped = Array.from(name).slice(0, THREAD_TITLE_MAX).join('');
   return { threads: file.threads.map((t) => (t.id === id ? { ...t, title: clipped } : t)) };
 }
 
@@ -217,7 +217,11 @@ export function historyOf(
   if (!thread) return [];
   let recent = withoutExchange(thread.messages, exchange).slice(-HISTORY_SENT);
   while (recent.length > 0 && recent[0]!.role !== 'user') recent = recent.slice(1);
-  return recent.map((m) => ({ role: m.role, content: m.text }));
+  // A stopped answer with nothing in it still needs words for the model.
+  return recent.map((m) => ({
+    role: m.role,
+    content: m.text === '' && m.stopped === true ? '(stopped before answering)' : m.text,
+  }));
 }
 
 /** The threads file of one campaign, read and written whole on each change. */

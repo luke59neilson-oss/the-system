@@ -103,6 +103,23 @@ export function foldChat(view: ChatView, event: ChatEvent): ChatView {
   }
 }
 
+/**
+ * The GM pressed Stop (D363): the question and what came in move into the
+ * log, marked stopped, as the server keeps them.
+ */
+export function stopChat(view: ChatView): ChatView {
+  const p = view.pending;
+  if (!p || p.error !== null) return view;
+  return {
+    messages: [
+      ...view.messages,
+      { role: 'user', text: p.question },
+      { role: 'assistant', text: p.text, stopped: true },
+    ],
+    pending: null,
+  };
+}
+
 /** A stream that ended with no done or error event. */
 export function cutOff(view: ChatView): ChatView {
   const p = view.pending;

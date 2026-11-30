@@ -4214,6 +4214,15 @@ ol.change-log li.undone .change-text {
 .claude-dock-threads select {
   width: 100%;
 }
+.claude-dock-writing {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+.claude-dock-writing p {
+  margin: 0;
+}
 .claude-dock-inline {
   display: flex;
   flex-wrap: wrap;

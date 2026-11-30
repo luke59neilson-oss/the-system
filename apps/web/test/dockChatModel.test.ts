@@ -8,6 +8,7 @@ import {
   foldChat,
   newExchangeId,
   parseStreamLine,
+  stopChat,
   threadLabel,
 } from '../src/gm/dockChatModel';
 
@@ -99,5 +100,21 @@ describe('the dock chat view (MX.4)', () => {
         { role: 'assistant', text: 'ha', stopped: true },
       ]).messages[1],
     ).toEqual({ role: 'assistant', text: 'ha', stopped: true });
+  });
+
+  it('D363: Stop moves the question and what came in into the log, marked stopped', () => {
+    let v = askChat(EMPTY_CHAT, 'Q', 'x9');
+    v = foldChat(v, { type: 'text', delta: 'par' });
+    const stopped = stopChat(v);
+    expect(stopped).toEqual({
+      messages: [
+        { role: 'user', text: 'Q' },
+        { role: 'assistant', text: 'par', stopped: true },
+      ],
+      pending: null,
+    });
+    expect(stopChat(stopped)).toBe(stopped);
+    const failed = foldChat(v, { type: 'error', error: 'x' });
+    expect(stopChat(failed)).toBe(failed);
   });
 });
