@@ -1,7 +1,7 @@
 # Progress
 
-**Status:** building MX (Claude dock): MX.6 and QF.77–QF.80 checked 2026-11-30; MX.A started on `wip/MX.A` (GM-GUIDE dock section written).
-**Next item:** resume `wip/MX.A`: full e2e suite (`npm run e2e`, both projects), `fable` review, then the preview note (see the last entry).
+**Status:** build complete: MX (Claude dock) finished, MX.A checked 2026-11-30; `docs/DONE.md` written. Preview ready: Actions → Release → Run workflow (MX).
+**Next item:** none (M9.4 deferred until Luke asks); add roadmap items and delete `docs/DONE.md` to resume.
 **Blockers:** none
 
 ## Run log
@@ -1821,4 +1821,11 @@ next item, blockers. -->
 - Tests: `npm run check` 2330 green; dock/spend e2e (QF.77–80, MX.*, MC.1, MC.A, MD.1, M9.3) 23/23 green. Full `npm run e2e` started but hit my 10-minute tool limit with 0 failures in what ran: not a complete run. Engine coverage not read (no engine changes).
 - **Where I stopped (`wip/MX.A`, base 48f162a, tip 082df51):** GM-GUIDE "The Claude dock" section written. Next: run the full suite (`npm run e2e` in the background or split by file, since one foreground call caps at 10 min), launch the `fable` milestone review, fix findings, check MX.A, merge; then put "Preview ready: Actions → Release → Run workflow (MX)" in Status (the push to `release` is refused here).
 - Open `wip/*` branches: `wip/MX.A`. Blockers: none.
+
+### Run · 2026-11-30 05:06–05:56 UTC (close-out at minute 48, end minute 50)
+- Close-out at minute 48: `docs/DONE.md` written (every box checked; M9.4 deferred).
+- Preflight: no `add_repo` tool needed (repo already at /home/claude/the-system; `npm run sync`, main at 4febdbb); `npm ci` (fresh container). Lock pushed cleanly; vitest 5.1.2; `fable` reviewer works (worktree, blocking). No new answers. CI on main green at 27fd22d. Hour 05: no efficiency check or sweep.
+- MX.A: resumed `wip/MX.A` (082df51 + main). Full suite at 2f96623: e2e 198 + latency 8 green. `fable` round 1: 2 H (guide bold strings broke the guides unit test; dock create prompt had no content schema and a 1024-token cap), 3 M (vacuous canaries, over-eager refusal, Insert/Fill on two forms), 5 L → fixed in f6070cc (D380–D382). Round 2: 1 H (60 s timeout for a 4,000-token answer), 1 M (refusal missed multi-character and lead-in shapes), 4 L → H, M and the cut-answer L fixed and verified by me (D383); other Lows to the QUALITY backlog. MX.A checked; merged to main.
+- Tests: `npm run check` 2335 green; MX.1–MX.6, QF.77–79 e2e green after fixes (the full suite ran on 2f96623 before the review fixes, which touch only the dock). Engine coverage not read (no engine changes).
+- Open `wip/*` branches: none new (`wip/MX.A` merged). Blockers: none.
 

@@ -478,6 +478,8 @@ lowered by their verifiers and folded into the Low batches.
 - MX.6 review (sonnet, rounds 1–2, Low): Preview on an old dock answer replaces Import content without asking; the MX.6 canary checks bestiary names only (other created kinds not scanned).
 - QF.77–80 reviews (sonnet, Low): read-only footer 'same' also shows when fill keys match no writable field; moved/noWriter/same footers have no test; QF.78 heuristic is English-only and still misses 'Name the bandit', 'I need a description'; stripMarkdown turns a line-start '+ 5 gold' or '* note' into a bullet, breaks links with ')' in the URL; QF.80: `keepDock` keeps the old session's Dock line until the next reread; both co-DM views refetch on one dock answer; no test that `dockSpend` resets with the session or excludes quick responses.
 
+- MX.A (fable, 2026-11-30): a dock-drafted quest defaults to visible; the Claude edge tab touches the docked panel border; the compact Fill list shows ~3 rows at 768 px; the guide omits Stop, Retry and resizing; no screenshot of a confirm over the dock; a bare ``` fence hides a legitimate Insert; "Set Jake up to lose health" is refused; the system prompt is ~5k tokens with no cache marker when no context block is sent; the other library forms (skills, titles, regions, shops, notes) report no page context.
+
 ## Final review (M11.5)
 
 Whole-repo review by a model other than the builder's, at the head of

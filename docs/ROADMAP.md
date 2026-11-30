@@ -1747,5 +1747,5 @@ DESIGN §11a. After MW.
   flagged and can't be created until fixed; asking it to change a
   character's XP is refused with the reason); e2e: "three bandit NPCs",
   preview, Create, they appear in the library; canary.
-- [ ] **MX.A Milestone acceptance.** Full suite, `fable` review, a "The
+- [x] **MX.A Milestone acceptance.** Full suite, `fable` review, a "The
   Claude dock" section in `docs/GM-GUIDE.md`, then push `main` to `release`.
