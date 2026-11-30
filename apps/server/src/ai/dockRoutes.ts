@@ -28,7 +28,7 @@ import type { TranscriptLine } from '../speech/transcript';
 import { readJsonFile, writeJsonFile } from './jsonFile';
 import type { CampaignStore } from '../store';
 import { modelId } from './coDm';
-import { DockThreads, historyOf, type DockThread } from './dockThreads';
+import { DockThreads, findExchange, historyOf, type DockThread } from './dockThreads';
 
 /** The opening words of every dock request, so fixtures can tell it apart. */
 export const DOCK_PROMPT_START = 'Claude dock.';
@@ -187,7 +187,15 @@ const body = z.strictObject({
   thread: z.string().min(1).max(64).optional(),
   /** MX.4: answer as a stream of NDJSON events instead of one JSON reply. */
   stream: z.literal(true).optional(),
+  /** MX.4 (D363): the dock's id for this question; Retry sends the same one. */
+  exchange: z
+    .string()
+    .regex(/^[A-Za-z0-9_-]{1,64}$/u)
+    .optional(),
 });
+
+/** How long a new question waits for the answer it replaces to stop (D363). */
+export const DOCK_SUPERSEDE_WAIT_MS = 10_000;
 
 const renameBody = z.strictObject({ title: z.string().max(200) });
 const modelBody = z.strictObject({ model: modelId.nullable() });
@@ -385,110 +393,199 @@ export function registerDockRoutes(
     ),
   );
 
+  // MX.4 (D363): at most one dock answer runs per campaign. A new question
+  // stops the one still running (the GM moved on: New chat, another chat, a
+  // resend) and waits for it to finish keeping what it has before it starts.
+  const NO_CAMPAIGN = {};
+  const running = new Map<object, { stop: AbortController; done: Promise<void> }>();
+  const claim = async (
+    key: object,
+  ): Promise<{ stop: AbortController; release: () => void } | null> => {
+    for (;;) {
+      const prev = running.get(key);
+      if (!prev) break;
+      prev.stop.abort();
+      const settled = await Promise.race([
+        prev.done.then(() => true),
+        new Promise<boolean>((res) => setTimeout(() => res(false), DOCK_SUPERSEDE_WAIT_MS).unref()),
+      ]);
+      if (!settled) return null;
+    }
+    const stop = new AbortController();
+    let release!: () => void;
+    const done = new Promise<void>((res) => {
+      release = res;
+    });
+    const slot = { stop, done };
+    running.set(key, slot);
+    return {
+      stop,
+      release: () => {
+        if (running.get(key) === slot) running.delete(key);
+        release();
+      },
+    };
+  };
+
   app.post('/api/gm/ai/dock', { bodyLimit: 128 * 1024 }, async (request, reply) => {
     const parsed = body.safeParse(request.body);
     if (!parsed.success) return reply.code(400).send({ error: 'Send { page, message }' });
-    const { page, message, thread: threadId, stream } = parsed.data;
+    const { page, message, thread: threadId, stream, exchange } = parsed.data;
     const c = campaign();
-    // MX.4: the thread is read before anything is paid for.
-    let threads: DockThreads | null = null;
-    let thread: DockThread | null = null;
-    if (threadId !== undefined) {
-      if (!c) return reply.code(404).send({ error: 'No campaign open' });
-      threads = threadsOf(c.store);
-      try {
-        thread = threads.get(threadId);
-      } catch (e) {
-        return reply
-          .code(500)
-          .send({ error: e instanceof Error ? e.message : 'Could not read the chats' });
+    if (threadId !== undefined && !c) return reply.code(404).send({ error: 'No campaign open' });
+    const slot = await claim(c?.store ?? NO_CAMPAIGN);
+    if (!slot)
+      return reply
+        .code(409)
+        .send({ error: 'Claude is still finishing the last answer: try again in a moment' });
+    let handedOff = false;
+    try {
+      // MX.4: the thread is read before anything is paid for (and after the
+      // answer this one replaced was kept, so its history is current).
+      let threads: DockThreads | null = null;
+      let thread: DockThread | null = null;
+      if (threadId !== undefined && c) {
+        threads = threadsOf(c.store);
+        try {
+          thread = threads.get(threadId);
+        } catch (e) {
+          return reply
+            .code(500)
+            .send({ error: e instanceof Error ? e.message : 'Could not read the chats' });
+        }
+        if (!thread) return reply.code(404).send({ error: 'No such chat' });
       }
-      if (!thread) return reply.code(404).send({ error: 'No such chat' });
-    }
-    const ask = (extra: Partial<AiRequest>) => {
-      const ctx = c ? contextOf(c, page) : null;
-      return client.complete({
-        ...buildDockRequest(page, message, ctx?.text, historyOf(thread), dockModel),
-        ...(c && ctx ? dockTools(ctx, () => allTranscripts(c.store, c.state)) : {}),
-        ...extra,
-      });
-    };
-    // MX.4: the question and its answer are kept together, only once answered.
-    const keep = (text: string, cost: number): { thread?: DockThread; unsaved?: string } => {
-      if (!threads || threadId === undefined) return {};
-      try {
-        const saved = threads.append(threadId, message, { text, cost });
-        return saved
-          ? { thread: saved }
-          : { unsaved: 'The chat was deleted, so this answer was not kept' };
-      } catch (e) {
-        return { unsaved: e instanceof Error ? e.message : 'The answer could not be kept' };
-      }
-    };
-    const failure = (e: unknown) =>
-      e instanceof AiError ? e.message : 'Claude could not answer that';
-
-    if (stream !== true) {
-      try {
-        const answer = await ask({});
-        const cost = costOf(answer.model, answer.usage);
-        return {
-          text: answer.text,
-          // MX.3: this message's cost, and the dock's line on the spend counter.
-          cost,
+      // D363: a Retry of an exchange already answered (the connection dropped
+      // after the server kept it) gets the kept answer back, paid once.
+      const kept = findExchange(thread, exchange);
+      if (kept && kept.answer.stopped !== true) {
+        const replay = {
+          text: kept.answer.text,
+          cost: 0,
           dock: dockSpend.snapshot(),
           status: options.status(),
-          ...keep(answer.text, cost),
+          replayed: true,
+          ...(thread ? { thread } : {}),
         };
-      } catch (e) {
-        return reply.code(502).send({ error: failure(e), status: options.status() });
+        if (stream !== true) return replay;
+        void reply
+          .code(200)
+          .header('content-type', 'application/x-ndjson; charset=utf-8')
+          .header('cache-control', 'no-store')
+          .send(
+            JSON.stringify({ type: 'start', thread: threadId ?? null }) +
+              '\n' +
+              JSON.stringify({ type: 'done', ...replay }) +
+              '\n',
+          );
+        return reply;
       }
-    }
+      const ask = (extra: Partial<AiRequest>) => {
+        const ctx = c ? contextOf(c, page) : null;
+        return client.complete({
+          ...buildDockRequest(page, message, ctx?.text, historyOf(thread, exchange), dockModel),
+          ...(c && ctx ? dockTools(ctx, () => allTranscripts(c.store, c.state)) : {}),
+          signal: slot.stop.signal,
+          ...extra,
+        });
+      };
+      // MX.4: the question and its answer are kept together, only once
+      // answered, or (D363) with what came in when the GM stopped it.
+      const keep = (
+        text: string,
+        cost: number | undefined,
+        stopped = false,
+      ): { thread?: DockThread; unsaved?: string } => {
+        if (!threads || threadId === undefined) return {};
+        try {
+          const saved = threads.append(threadId, message, {
+            text,
+            ...(cost !== undefined ? { cost } : {}),
+            ...(exchange !== undefined ? { exchange } : {}),
+            ...(stopped ? { stopped: true } : {}),
+          });
+          return saved
+            ? { thread: saved }
+            : { unsaved: 'The chat was deleted, so this answer was not kept' };
+        } catch (e) {
+          return { unsaved: e instanceof Error ? e.message : 'The answer could not be kept' };
+        }
+      };
+      const failure = (e: unknown) =>
+        e instanceof AiError ? e.message : 'Claude could not answer that';
 
-    // MX.4: streamed answer, as NDJSON events (start, text…, done | error).
-    const out = new PassThrough();
-    const send = (event: Record<string, unknown>) => {
-      if (!out.writableEnded) out.write(JSON.stringify(event) + '\n');
-    };
-    const stop = new AbortController();
-    let finished = false;
-    // The GM closed the dock or asked again: stop paying for this one.
-    reply.raw.on('close', () => {
-      if (!finished) stop.abort();
-    });
-    void reply
-      .code(200)
-      .header('content-type', 'application/x-ndjson; charset=utf-8')
-      .header('cache-control', 'no-store')
-      .send(out);
-    send({ type: 'start', thread: threadId ?? null });
-    void (async () => {
-      try {
-        const answer = await ask({
-          signal: stop.signal,
-          onText: (delta) => send({ type: 'text', delta }),
-        });
-        const cost = costOf(answer.model, answer.usage);
-        send({
-          type: 'done',
-          text: answer.text,
-          cost,
-          dock: dockSpend.snapshot(),
-          status: options.status(),
-          ...keep(answer.text, cost),
-        });
-      } catch (e) {
-        send({
-          type: 'error',
-          error: failure(e),
-          dock: dockSpend.snapshot(),
-          status: options.status(),
-        });
-      } finally {
-        finished = true;
-        out.end();
+      if (stream !== true) {
+        try {
+          const answer = await ask({});
+          const cost = costOf(answer.model, answer.usage);
+          return {
+            text: answer.text,
+            // MX.3: this message's cost, and the dock's line on the spend counter.
+            cost,
+            dock: dockSpend.snapshot(),
+            status: options.status(),
+            ...keep(answer.text, cost),
+          };
+        } catch (e) {
+          return reply.code(502).send({ error: failure(e), status: options.status() });
+        }
       }
-    })();
-    return reply;
+
+      // MX.4: streamed answer, as NDJSON events (start, text…, done | error).
+      const out = new PassThrough();
+      const send = (event: Record<string, unknown>) => {
+        if (!out.writableEnded) out.write(JSON.stringify(event) + '\n');
+      };
+      let finished = false;
+      let streamed = '';
+      // The GM closed the dock or asked again: stop paying for this one.
+      reply.raw.on('close', () => {
+        if (!finished) slot.stop.abort();
+      });
+      void reply
+        .code(200)
+        .header('content-type', 'application/x-ndjson; charset=utf-8')
+        .header('cache-control', 'no-store')
+        .send(out);
+      send({ type: 'start', thread: threadId ?? null });
+      handedOff = true;
+      void (async () => {
+        try {
+          const answer = await ask({
+            onText: (delta) => {
+              streamed += delta;
+              send({ type: 'text', delta });
+            },
+          });
+          const cost = costOf(answer.model, answer.usage);
+          send({
+            type: 'done',
+            text: answer.text,
+            cost,
+            dock: dockSpend.snapshot(),
+            status: options.status(),
+            ...keep(answer.text, cost),
+          });
+        } catch (e) {
+          // D363: stopped part-way (the GM moved on, or the connection
+          // dropped): keep the question and what came in, marked stopped.
+          // A Retry under the same exchange id asks again and replaces it.
+          if (slot.stop.signal.aborted && streamed.trim() !== '') keep(streamed, undefined, true);
+          send({
+            type: 'error',
+            error: failure(e),
+            dock: dockSpend.snapshot(),
+            status: options.status(),
+          });
+        } finally {
+          finished = true;
+          out.end();
+          slot.release();
+        }
+      })();
+      return reply;
+    } finally {
+      if (!handedOff) slot.release();
+    }
   });
 }

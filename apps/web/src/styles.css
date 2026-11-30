@@ -4204,8 +4204,12 @@ ol.change-log li.undone .change-text {
 .claude-dock-threads label {
   display: grid;
   gap: 2px;
-  flex: 1 1 160px;
+  /* The chat list has the whole row; its buttons sit on one row under it. */
+  flex: 1 1 100%;
   min-width: 0;
+}
+.claude-dock-threads button {
+  flex: 0 0 auto;
 }
 .claude-dock-threads select {
   width: 100%;

@@ -68,6 +68,27 @@ test('dock chat: streamed answers, threads, Retry, kept across a restart', async
   await expect(thread.locator('option:checked')).toHaveText(`Name three bandits ${SECRET} (1)`);
   await gm.screenshot({ path: path.join(shots, 'chat-answer-1366x768.png') });
 
+  // D363: stop an answer part-way (Esc closes the dock): the question and
+  // what came in are kept, marked stopped.
+  await dock.getByTestId('claude-dock-message').fill('Stop me part-way');
+  await dock.getByRole('button', { name: 'Ask', exact: true }).click();
+  await expect(streaming).toBeVisible();
+  await gm.keyboard.press('Escape');
+  await expect(dock).toBeHidden();
+  await expect
+    .poll(async () => {
+      const r = await gm.request.get(`${server!.url}/api/gm/ai/dock/threads`, {
+        headers: { 'x-gm-key': GM_KEY },
+      });
+      return ((await r.json()) as { threads: { messages: number }[] }).threads[0]?.messages;
+    })
+    .toBe(4);
+  await gm.getByTestId('claude-dock-tab').click();
+  await expect(thread.locator('option:checked')).toHaveText(`Name three bandits ${SECRET} (2)`);
+  await expect(dock.getByText('Stop me part-way')).toBeVisible();
+  await expect(dock.getByText('Stopped before the end.')).toBeVisible();
+  await gm.screenshot({ path: path.join(shots, 'chat-stopped-1366x768.png') });
+
   // New chat: an empty log; an answer that fails shows Retry and keeps nothing.
   await dock.getByRole('button', { name: 'New chat' }).click();
   await expect(dock.getByText('Ask about this page or the campaign.')).toBeVisible();
@@ -112,11 +133,13 @@ test('dock chat: streamed answers, threads, Retry, kept across a restart', async
   }
   await expect(thread.locator('option')).toHaveText([
     'Reef loot (1)',
-    `Name three bandits ${SECRET} (1)`,
+    `Name three bandits ${SECRET} (2)`,
   ]);
   await expect(answer).toContainText('FAIL ONCE loot for the reef');
-  await thread.selectOption({ label: `Name three bandits ${SECRET} (1)` });
-  await expect(answer).toContainText(`Name three bandits ${SECRET}`);
+  await thread.selectOption({ label: `Name three bandits ${SECRET} (2)` });
+  const log = dock.getByTestId('claude-dock-log');
+  await expect(log).toContainText(`Name three bandits ${SECRET}`);
+  await expect(log).toContainText('Stopped before the end.');
   await gm.screenshot({ path: path.join(shots, 'chat-after-restart-1366x768.png') });
 
   // Canary: nothing from the chats in any player frame or page.

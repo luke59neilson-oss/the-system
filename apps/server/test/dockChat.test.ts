@@ -268,3 +268,152 @@ describe('dock chat threads (MX.4)', () => {
     });
   });
 });
+
+describe('dock chat: one answer at a time, Retry, stopped answers (D363)', () => {
+  /** Streams "Rook" and then waits until it is stopped, while `hang` is set. */
+  function slowSetup() {
+    const base = setup();
+    const state = { hang: true, started: 0, silent: false };
+    const seen: AiRequest[] = [];
+    const c: AiClient = {
+      complete(request) {
+        seen.push(request);
+        state.started += 1;
+        if (!state.silent) request.onText?.('Rook');
+        if (!state.hang)
+          return Promise.resolve({
+            text: 'Rook and Fen',
+            model: 'claude-sonnet-5-5',
+            usage: { inputTokens: 10, outputTokens: 10 },
+          });
+        return new Promise((_res, rej) => {
+          const stop = () => rej(new AiError('Stopped', 'network'));
+          if (request.signal?.aborted) stop();
+          else request.signal?.addEventListener('abort', stop, { once: true });
+        });
+      },
+    };
+    const app = Fastify();
+    registerDockRoutes(app, {
+      client: c,
+      status: () => ({}),
+      active: () => ({ store: base.store }),
+      now: (() => {
+        let t = Date.UTC(2026, 10, 30, 12);
+        return () => (t += 1000);
+      })(),
+    });
+    return { app, state, seen };
+  }
+  const ask = (
+    app: ReturnType<typeof Fastify>,
+    thread: string,
+    message: string,
+    exchange: string,
+  ) =>
+    app.inject({
+      method: 'POST',
+      url: '/api/gm/ai/dock',
+      payload: { page: 'Page: Home', message, thread, stream: true, exchange },
+    });
+  const until = async (ok: () => boolean) => {
+    for (let i = 0; i < 200 && !ok(); i += 1) await new Promise((r) => setTimeout(r, 5));
+    expect(ok()).toBe(true);
+  };
+  const messagesOf = async (app: ReturnType<typeof Fastify>, id: string) =>
+    (
+      (await app.inject({ url: `/api/gm/ai/dock/threads/${id}` })).json().thread as {
+        messages: { role: string; text: string; stopped?: boolean; exchange?: string }[];
+      }
+    ).messages;
+
+  it('a Retry of an answer already kept replays it and pays nothing more', async () => {
+    const { app, ai } = setup();
+    const id = (await app.inject({ method: 'POST', url: '/api/gm/ai/dock/threads' })).json().thread
+      .id as string;
+    const first = events((await ask(app, id, 'Bandits', 'x-1')).body);
+    expect(first.at(-1)).toMatchObject({ type: 'done', text: 'Rook, Fen and Ash' });
+    // The connection dropped after the server kept it; the dock retries.
+    const again = events((await ask(app, id, 'Bandits', 'x-1')).body);
+    expect(again.map((e) => e.type)).toEqual(['start', 'done']);
+    expect(again[1]).toMatchObject({ text: 'Rook, Fen and Ash', cost: 0, replayed: true });
+    expect(ai.seen).toHaveLength(1);
+    expect(await messagesOf(app, id)).toHaveLength(2);
+    // Not streamed: the same.
+    const plain = await app.inject({
+      method: 'POST',
+      url: '/api/gm/ai/dock',
+      payload: { page: 'Page: Home', message: 'Bandits', thread: id, exchange: 'x-1' },
+    });
+    expect(plain.json()).toMatchObject({ replayed: true, cost: 0 });
+    expect(ai.seen).toHaveLength(1);
+  });
+
+  it('refuses an exchange id outside letters, digits and dashes', async () => {
+    const { app } = setup();
+    const res = await app.inject({
+      method: 'POST',
+      url: '/api/gm/ai/dock',
+      payload: { page: 'p', message: 'm', exchange: 'a b' },
+    });
+    expect(res.statusCode).toBe(400);
+  });
+
+  it('a new question stops the running answer, which is kept marked stopped', async () => {
+    const { app, state, seen } = slowSetup();
+    const id = (await app.inject({ method: 'POST', url: '/api/gm/ai/dock/threads' })).json().thread
+      .id as string;
+    const first = ask(app, id, 'First question', 'x-a');
+    await until(() => state.started === 1);
+    state.hang = false;
+    const second = await ask(app, id, 'Second question', 'x-b');
+    const firstEvents = events((await first).body);
+    expect(firstEvents.at(-1)).toMatchObject({ type: 'error' });
+    expect(events(second.body).at(-1)).toMatchObject({ type: 'done', text: 'Rook and Fen' });
+    // Only one ran at a time: the second started after the first was kept.
+    expect(state.started).toBe(2);
+    const kept = await messagesOf(app, id);
+    expect(kept.map((m) => [m.role, m.text, m.stopped ?? false])).toEqual([
+      ['user', 'First question', false],
+      ['assistant', 'Rook', true],
+      ['user', 'Second question', false],
+      ['assistant', 'Rook and Fen', false],
+    ]);
+    // The second question's history carried the stopped exchange.
+    expect(seen[1]!.messages.map((m) => m.content)).toContain('Rook');
+  });
+
+  it('a Retry of a stopped exchange asks again and replaces it', async () => {
+    const { app, state, seen } = slowSetup();
+    const id = (await app.inject({ method: 'POST', url: '/api/gm/ai/dock/threads' })).json().thread
+      .id as string;
+    const first = ask(app, id, 'Loot', 'x-r');
+    await until(() => state.started === 1);
+    state.hang = false;
+    // The same exchange again (Retry after the connection dropped).
+    const retry = await ask(app, id, 'Loot', 'x-r');
+    await first;
+    expect(events(retry.body).at(-1)).toMatchObject({ type: 'done', text: 'Rook and Fen' });
+    // The stopped answer is not sent as history for its own retry.
+    expect(seen[1]!.messages).toHaveLength(1);
+    const kept = await messagesOf(app, id);
+    expect(kept.map((m) => [m.role, m.text, m.stopped ?? false])).toEqual([
+      ['user', 'Loot', false],
+      ['assistant', 'Rook and Fen', false],
+    ]);
+  });
+
+  it('nothing streamed before the stop keeps nothing', async () => {
+    const { app, state } = slowSetup();
+    const id = (await app.inject({ method: 'POST', url: '/api/gm/ai/dock/threads' })).json().thread
+      .id as string;
+    state.silent = true;
+    const first = ask(app, id, 'Quiet', 'x-e');
+    await until(() => state.started === 1);
+    state.hang = false;
+    state.silent = false;
+    await ask(app, id, 'Loud', 'x-f');
+    expect(events((await first).body).at(-1)).toMatchObject({ type: 'error' });
+    expect((await messagesOf(app, id)).map((m) => m.text)).toEqual(['Loud', 'Rook and Fen']);
+  });
+});

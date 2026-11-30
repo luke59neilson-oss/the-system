@@ -7,6 +7,7 @@ import {
   deleteThread,
   DockThreads,
   EMPTY_THREADS,
+  findExchange,
   HISTORY_SENT,
   historyOf,
   listThreads,
@@ -156,5 +157,28 @@ describe('DockThreads on disk (MX.4)', () => {
     const store = new DockThreads(file);
     expect(() => store.list()).toThrow(/damaged/);
     expect(() => store.create()).toThrow(/damaged/);
+  });
+});
+
+describe('exchange ids and stopped answers (D363)', () => {
+  it('replaces an exchange asked again, keeps stopped marks, and leaves it out of its own history', () => {
+    let f = newThread({ threads: [] }, 't', '2026-11-30T00:00:00.000Z');
+    f = appendExchange(f, 't', 'Q1', { text: 'half', exchange: 'a', stopped: true }, 'x')!;
+    const t1 = f.threads[0]!;
+    expect(findExchange(t1, 'a')?.answer).toMatchObject({ text: 'half', stopped: true });
+    expect(historyOf(t1, 'a')).toEqual([]);
+    expect(historyOf(t1)).toHaveLength(2);
+    f = appendExchange(f, 't', 'Q1', { text: 'whole', exchange: 'a', cost: 0.01 }, 'y')!;
+    const t2 = f.threads[0]!;
+    expect(t2.messages.map((m) => m.text)).toEqual(['Q1', 'whole']);
+    expect(t2.messages[1]!.stopped).toBeUndefined();
+    expect(findExchange(t2, 'b')).toBeNull();
+    expect(findExchange(t2, undefined)).toBeNull();
+    // Round-trips through the file format.
+    expect(parseThreads(JSON.parse(JSON.stringify(f)))).toEqual(f);
+    // Titles are cut by code point, never through an emoji.
+    const long = '😀'.repeat(100);
+    expect(Array.from(titleFrom(long))).toHaveLength(80);
+    expect(titleFrom(long).endsWith('😀…')).toBe(true);
   });
 });

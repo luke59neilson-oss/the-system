@@ -6,11 +6,15 @@ export interface ChatMessage {
   readonly text: string;
   /** "This answer: … · Dock: …" under an answer made in this sitting. */
   readonly costLine?: string;
+  /** The GM stopped this answer part-way; what came in was kept (D363). */
+  readonly stopped?: boolean;
 }
 
 export interface PendingAnswer {
   /** The question being answered (Retry sends it again). */
   readonly question: string;
+  /** The dock's id for this question; Retry sends the same one (D363). */
+  readonly exchange: string;
   /** What has streamed in so far. */
   readonly text: string;
   /** Set when the answer failed: shown with Retry; nothing was kept. */
@@ -32,14 +36,45 @@ export const EMPTY_CHAT: ChatView = { messages: [], pending: null };
 
 /** A thread's stored messages as the view shows them. */
 export function chatFrom(
-  messages: readonly { role: 'user' | 'assistant'; text: string }[],
+  messages: readonly { role: 'user' | 'assistant'; text: string; stopped?: boolean }[],
 ): ChatView {
-  return { messages: messages.map((m) => ({ role: m.role, text: m.text })), pending: null };
+  return {
+    messages: messages.map((m) => ({
+      role: m.role,
+      text: m.text,
+      ...(m.stopped === true ? { stopped: true } : {}),
+    })),
+    pending: null,
+  };
 }
 
 /** The GM asked: the question shows at once, the answer streams under it. */
-export function askChat(view: ChatView, question: string): ChatView {
-  return { messages: view.messages, pending: { question, text: '', error: null } };
+export function askChat(view: ChatView, question: string, exchange: string): ChatView {
+  return { messages: view.messages, pending: { question, exchange, text: '', error: null } };
+}
+
+/** A fresh exchange id (letters, digits, dashes: what the server accepts). */
+export function newExchangeId(
+  random: () => number = Math.random,
+  now: () => number = Date.now,
+): string {
+  return `x${now().toString(36)}${Math.floor(random() * 36 ** 8)
+    .toString(36)
+    .padStart(8, '0')}`;
+}
+
+/** One NDJSON line of the answer stream; a garbled line is an error event (D363). */
+export function parseStreamLine(raw: string): ChatEvent | { type: 'other' } {
+  let event: unknown;
+  try {
+    event = JSON.parse(raw);
+  } catch {
+    return { type: 'error', error: 'The answer came back garbled: try again' };
+  }
+  const type = (event as { type?: unknown } | null)?.type;
+  if (type === 'start' || type === 'text' || type === 'done' || type === 'error')
+    return event as ChatEvent;
+  return { type: 'other' };
 }
 
 export function foldChat(view: ChatView, event: ChatEvent): ChatView {

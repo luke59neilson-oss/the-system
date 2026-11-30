@@ -6,6 +6,8 @@ import {
   cutOff,
   EMPTY_CHAT,
   foldChat,
+  newExchangeId,
+  parseStreamLine,
   threadLabel,
   type ChatEvent,
   type ChatView,
@@ -32,11 +34,14 @@ type ServerEvent =
       type: 'done';
       text: string;
       cost?: number;
+      replayed?: boolean;
       dock?: Spend;
       unsaved?: string;
       thread?: { id: string; title: string };
     }
   | { type: 'error'; error: string };
+
+type StoredMessage = { role: 'user' | 'assistant'; text: string; stopped?: boolean };
 
 export function DockChat({ gmKey, context }: { gmKey: string; context: PageContext }) {
   const headers = useRef({ 'x-gm-key': gmKey });
@@ -83,7 +88,7 @@ export function DockChat({ gmKey, context }: { gmKey: string; context: PageConte
       }
       try {
         const { thread } = await api<{
-          thread: { messages: { role: 'user' | 'assistant'; text: string }[] };
+          thread: { messages: StoredMessage[] };
         }>(`/api/gm/ai/dock/threads/${encodeURIComponent(id)}`);
         setView(chatFrom(thread.messages));
       } catch (e) {
@@ -107,7 +112,7 @@ export function DockChat({ gmKey, context }: { gmKey: string; context: PageConte
         setCurrent(first);
         if (first === null) return;
         const { thread } = await api<{
-          thread: { messages: { role: 'user' | 'assistant'; text: string }[] };
+          thread: { messages: StoredMessage[] };
         }>(`/api/gm/ai/dock/threads/${encodeURIComponent(first)}`);
         if (live) setView(chatFrom(thread.messages));
       } catch (e) {
@@ -140,7 +145,7 @@ export function DockChat({ gmKey, context }: { gmKey: string; context: PageConte
     }
   };
 
-  const send = async (question: string) => {
+  const send = async (question: string, exchange: string = newExchangeId()) => {
     if (!canAsk(view, question)) return;
     setNote(null);
     const id = current ?? (await newChat());
@@ -148,7 +153,7 @@ export function DockChat({ gmKey, context }: { gmKey: string; context: PageConte
     const controller = new AbortController();
     abort.current?.abort();
     abort.current = controller;
-    setView((v) => askChat(v, question));
+    setView((v) => askChat(v, question, exchange));
     setMessage('');
     const fold = (e: ChatEvent) => setView((v) => foldChat(v, e));
     let ended = false;
@@ -161,6 +166,7 @@ export function DockChat({ gmKey, context }: { gmKey: string; context: PageConte
           message: question,
           thread: id,
           stream: true,
+          exchange,
         }),
         signal: controller.signal,
       });
@@ -179,14 +185,16 @@ export function DockChat({ gmKey, context }: { gmKey: string; context: PageConte
         const { lines, rest } = splitLines(buffer);
         buffer = rest;
         for (const raw of lines) {
-          const event = JSON.parse(raw) as ServerEvent;
+          const parsed = parseStreamLine(raw);
           if (abort.current !== controller) return;
+          if (parsed.type === 'other') continue;
+          const event = parsed as ServerEvent;
           if (event.type === 'done') {
             ended = true;
             fold({
               type: 'done',
               text: event.text,
-              ...(typeof event.cost === 'number' && event.dock
+              ...(typeof event.cost === 'number' && event.dock && event.replayed !== true
                 ? { costLine: dockCostLine(event.cost, event.dock) }
                 : {}),
             });
@@ -195,6 +203,8 @@ export function DockChat({ gmKey, context }: { gmKey: string; context: PageConte
           } else if (event.type === 'error') {
             ended = true;
             fold(event);
+            controller.abort();
+            break;
           } else {
             fold(event);
           }
@@ -334,6 +344,7 @@ export function DockChat({ gmKey, context }: { gmKey: string; context: PageConte
             >
               {m.text}
             </p>
+            {m.stopped && <p className="muted claude-dock-stopped">Stopped before the end.</p>}
             {m.costLine && i === lastAnswer && (
               <p className="claude-dock-cost" data-testid="claude-dock-cost">
                 {m.costLine}
@@ -356,7 +367,10 @@ export function DockChat({ gmKey, context }: { gmKey: string; context: PageConte
             ) : (
               <div className="err" role="alert" data-testid="claude-dock-error">
                 <p>{view.pending.error}</p>
-                <button type="button" onClick={() => void send(view.pending!.question)}>
+                <button
+                  type="button"
+                  onClick={() => void send(view.pending!.question, view.pending!.exchange)}
+                >
                   Retry
                 </button>
               </div>

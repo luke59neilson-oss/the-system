@@ -25,6 +25,13 @@ export interface DockMessage {
   readonly at: string;
   /** US dollars this answer cost (assistant messages only). */
   readonly cost?: number;
+  /**
+   * The dock's id for one question and its answer (D363): a Retry with the
+   * same id after the answer was kept replays it instead of asking again.
+   */
+  readonly exchange?: string;
+  /** The GM stopped this answer part-way (assistant messages only, D363). */
+  readonly stopped?: boolean;
 }
 
 export interface DockThread {
@@ -53,6 +60,8 @@ const messageSchema = z.object({
   text: z.string(),
   at: z.string(),
   cost: z.number().nonnegative().optional(),
+  exchange: z.string().optional(),
+  stopped: z.boolean().optional(),
 });
 const threadSchema = z.object({
   id: z.string().min(1),
@@ -70,11 +79,14 @@ export function parseThreads(value: unknown): ThreadsFile | null {
   return {
     threads: parsed.data.threads.map((t) => ({
       ...t,
-      messages: t.messages.map((m): DockMessage =>
-        m.cost === undefined
-          ? { role: m.role, text: m.text, at: m.at }
-          : { role: m.role, text: m.text, at: m.at, cost: m.cost },
-      ),
+      messages: t.messages.map((m): DockMessage => ({
+        role: m.role,
+        text: m.text,
+        at: m.at,
+        ...(m.cost !== undefined ? { cost: m.cost } : {}),
+        ...(m.exchange !== undefined ? { exchange: m.exchange } : {}),
+        ...(m.stopped === true ? { stopped: true } : {}),
+      })),
     })),
   };
 }
@@ -83,7 +95,11 @@ export function parseThreads(value: unknown): ThreadsFile | null {
 export function titleFrom(text: string): string {
   const line = text.trim().split(/\r?\n/u)[0]?.trim() ?? '';
   if (line === '') return 'New chat';
-  return line.length <= THREAD_TITLE_MAX ? line : `${line.slice(0, THREAD_TITLE_MAX - 1)}…`;
+  // Cut by code point, so an emoji is never split in half.
+  const chars = Array.from(line);
+  return chars.length <= THREAD_TITLE_MAX
+    ? line
+    : `${chars.slice(0, THREAD_TITLE_MAX - 1).join('')}…`;
 }
 
 /** Newest-updated first (ties: newest created, then id), as the dock lists them. */
@@ -132,31 +148,58 @@ export function deleteThread(file: ThreadsFile, id: string): ThreadsFile | null 
   return { threads: file.threads.filter((t) => t.id !== id) };
 }
 
+/** The kept answer to one exchange id, if any (D363). */
+export function findExchange(
+  thread: DockThread | null,
+  exchange: string | undefined,
+): { question: DockMessage; answer: DockMessage } | null {
+  if (!thread || exchange === undefined) return null;
+  const i = thread.messages.findIndex((m) => m.role === 'user' && m.exchange === exchange);
+  const answer = thread.messages[i + 1];
+  return i >= 0 && answer?.role === 'assistant' ? { question: thread.messages[i]!, answer } : null;
+}
+
+/** A thread's messages without one exchange (its question and answer). */
+function withoutExchange(
+  messages: readonly DockMessage[],
+  exchange: string | undefined,
+): DockMessage[] {
+  if (exchange === undefined) return [...messages];
+  return messages.filter((m) => m.exchange !== exchange);
+}
+
 /**
  * Appends one question and its answer together (nothing half-saved: a failed
- * answer adds neither). A thread still called "New chat" takes its title from
- * the question. Returns null when there is no such thread.
+ * answer adds neither; an answer the GM stopped is kept with what came in,
+ * marked stopped, D363). Asking again under the same exchange id replaces
+ * that exchange. A thread still called "New chat" takes its title from the
+ * question. Returns null when there is no such thread.
  */
 export function appendExchange(
   file: ThreadsFile,
   id: string,
   question: string,
-  answer: { text: string; cost?: number },
+  answer: { text: string; cost?: number; exchange?: string; stopped?: boolean },
   at: string,
 ): ThreadsFile | null {
   const thread = findThread(file, id);
   if (!thread) return null;
   const clip = (s: string) => s.slice(0, THREAD_TEXT_MAX);
+  const tag = answer.exchange !== undefined ? { exchange: answer.exchange } : {};
   const added: DockMessage[] = [
-    { role: 'user', text: clip(question), at },
+    { role: 'user', text: clip(question), at, ...tag },
     {
       role: 'assistant',
       text: clip(answer.text),
       at,
       ...(answer.cost !== undefined ? { cost: answer.cost } : {}),
+      ...tag,
+      ...(answer.stopped === true ? { stopped: true } : {}),
     },
   ];
-  const messages = [...thread.messages, ...added].slice(-THREAD_MESSAGES_MAX);
+  const messages = [...withoutExchange(thread.messages, answer.exchange), ...added].slice(
+    -THREAD_MESSAGES_MAX,
+  );
   const title =
     thread.title === 'New chat' && thread.messages.length === 0
       ? titleFrom(question)
@@ -168,9 +211,11 @@ export function appendExchange(
 /** The earlier turns sent with a new question: the newest HISTORY_SENT, starting on a question. */
 export function historyOf(
   thread: DockThread | null,
+  /** An exchange being asked again is left out of its own history (D363). */
+  exchange?: string,
 ): { role: 'user' | 'assistant'; content: string }[] {
   if (!thread) return [];
-  let recent = thread.messages.slice(-HISTORY_SENT);
+  let recent = withoutExchange(thread.messages, exchange).slice(-HISTORY_SENT);
   while (recent.length > 0 && recent[0]!.role !== 'user') recent = recent.slice(1);
   return recent.map((m) => ({ role: m.role, content: m.text }));
 }
@@ -231,7 +276,11 @@ export class DockThreads {
     return true;
   }
 
-  append(id: string, question: string, answer: { text: string; cost?: number }): DockThread | null {
+  append(
+    id: string,
+    question: string,
+    answer: { text: string; cost?: number; exchange?: string; stopped?: boolean },
+  ): DockThread | null {
     const next = appendExchange(this.read(), id, question, answer, this.at());
     if (!next) return null;
     this.write(next);
