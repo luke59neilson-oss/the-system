@@ -276,6 +276,12 @@ export function DockChat({
   const streaming = view.pending !== null && view.pending.error === null;
   const currentTitle = threads?.find((t) => t.id === current)?.title ?? 'New chat';
   const lastAnswer = view.messages.findLastIndex((m) => m.role === 'assistant');
+  /** The newest finished answer to a question gets the live offer (DockDraft). */
+  const hasLiveDraft = (i: number) =>
+    i === lastAnswer &&
+    view.pending === null &&
+    !view.messages[i]!.stopped &&
+    view.messages[i - 1]?.role === 'user';
 
   return (
     <div className="claude-dock-chat">
@@ -379,27 +385,21 @@ export function DockChat({
                 {m.text === '' ? 'Stopped before any answer came.' : 'Stopped before the end.'}
               </p>
             )}
-            {m.role === 'assistant' &&
-              !(
-                i === lastAnswer &&
-                view.pending === null &&
-                !m.stopped &&
-                view.messages[i - 1]?.role === 'user'
-              ) && <ReadOnlyFill answer={m.text} fields={context.fields} />}
-            {m.role === 'assistant' &&
-              i === lastAnswer &&
-              view.pending === null &&
-              !m.stopped &&
-              view.messages[i - 1]?.role === 'user' && (
-                <DockDraft
-                  key={`${i}:${m.text}`}
-                  question={view.messages[i - 1]!.text}
-                  answer={m.text}
-                  context={context}
-                  askedAt={askedAt}
-                  onCreate={onCreate}
-                />
-              )}
+            {/* QF.77 (review round 1): one test picks the live offer or the
+                read-only values, so an answer never shows both or neither. */}
+            {m.role === 'assistant' && !hasLiveDraft(i) && (
+              <ReadOnlyFill answer={m.text} fields={context.fields} />
+            )}
+            {m.role === 'assistant' && hasLiveDraft(i) && (
+              <DockDraft
+                key={`${i}:${m.text}`}
+                question={view.messages[i - 1]!.text}
+                answer={m.text}
+                context={context}
+                askedAt={askedAt}
+                onCreate={onCreate}
+              />
+            )}
             {m.costLine && i === lastAnswer && (
               <p className="claude-dock-cost" data-testid="claude-dock-cost">
                 {m.costLine}

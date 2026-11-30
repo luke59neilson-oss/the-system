@@ -62,6 +62,10 @@ test('a reopened Fill answer still shows its proposed values', async ({ browser 
   await expect(values).toContainText('Hooded bandit');
   await expect(values).toContainText('A bandit of the river crossing, quick with a hooked knife.');
   await expect(values).toContainText('7');
+  await expect(dock.getByTestId('claude-dock-fill-readonly')).toContainText(
+    'Shown only: ask again on the form to fill it.',
+  );
+  await expect(dock.getByTestId('claude-dock-fill-readonly')).toHaveCount(1);
   await expect(dock.getByRole('list', { name: 'Proposed changes' })).toHaveCount(0);
   await expect(dock.getByRole('button', { name: /^Apply/ })).toHaveCount(0);
   await values.scrollIntoViewIfNeeded();

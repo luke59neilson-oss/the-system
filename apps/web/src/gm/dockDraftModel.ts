@@ -132,21 +132,25 @@ export function fillValues(
   }));
 }
 
-/** Words that ask the dock to write text (QF.78, DESIGN §11a "a draft that fits a field"). */
-const ASKS_FOR_TEXT =
-  /\b(write|draft|describe|rewrite|reword|polish|improve|expand|flesh|suggest|come up with|make up|summari[sz]e|description|notes?|lore|hook|flavou?r|blurb|text|summary|details|tagline|motto)\b/iu;
-/** Words that ask for a new value of a named field ("a better name"). */
-const ASKS_FOR_VALUE = /\b(good|better|new|another|alternative|different|fitting|catchier)\b/iu;
+/** Verbs that ask the dock to write text (QF.78, DESIGN §11a "a draft that fits a field"). */
+const ASKS_TO_WRITE =
+  /\b(write|draft|describe|rewrite|reword|polish|improve|expand|flesh|suggest|come up with|make up|make|summari[sz]e|give|add|shorten|trim|tweak|tone|rename|propose|invent|generate|create)\b/iu;
+/** Nouns for field text: they ask for text only outside a plain question (review round 1). */
+const TEXT_NOUNS =
+  /\b(description|notes?|lore|hook|flavou?r|blurb|text|summary|details|tagline|motto|backstory|one-liner)\b/iu;
+/** Words that ask for a new value of a named field ("a better name", "ideas for the name"). */
+const ASKS_FOR_VALUE =
+  /\b(good|better|new|another|alternative|different|fitting|catchier|ideas?|options?)\b/iu;
 /** A plain question: starts with a question word or ends in "?". */
 const PLAIN_QUESTION =
-  /^\s*(what|what's|whats|how|who|whom|whose|which|when|where|why|is|are|was|were|does|do|did|has|have|had|can|could|should|will|would)\b|\?\s*$/iu;
+  /^\s*(what|what's|whats|how|who|whom|whose|which|when|where|why|is|are|was|were|does|do|did|has|have|had|can|could|should|will|would|any)\b|\?\s*$/iu;
 
 /**
  * The field a plain answer is for (QF.78): only when the question asks for
  * text for one. It is the field the question names (longest label first, so
  * "Identify text" wins over "text"), else the form's first long text field.
- * A field named only inside a plain question ("what level is the party?")
- * does not count, unless the question asks for a new value of it ("what's a
+ * A field or text noun named only inside a plain question ("what level is
+ * the party?", "is the description too long?") does not count, unless the question asks for a new value of it ("what's a
  * better name?"). Null otherwise, so a plain answer offers no Insert.
  */
 export function insertTarget(question: string, fields: readonly DraftField[]): DraftField | null {
@@ -154,11 +158,9 @@ export function insertTarget(question: string, fields: readonly DraftField[]): D
   const named = [...fields]
     .sort((a, b) => norm(b.label).length - norm(a.label).length)
     .find((f) => norm(f.label) !== '' && q.includes(` ${norm(f.label)} `));
-  const asksText = ASKS_FOR_TEXT.test(question);
-  if (named) {
-    const plain = PLAIN_QUESTION.test(question);
-    return asksText || !plain || ASKS_FOR_VALUE.test(question) ? named : null;
-  }
+  const plain = PLAIN_QUESTION.test(question);
+  const asksText = ASKS_TO_WRITE.test(question) || (!plain && TEXT_NOUNS.test(question));
+  if (named) return asksText || !plain || ASKS_FOR_VALUE.test(question) ? named : null;
   return asksText ? (fields.find(isLong) ?? null) : null;
 }
 
@@ -185,10 +187,10 @@ export function proposalFor(
  */
 export function stripMarkdown(text: string): string {
   return text
-    .replace(/^\s{0,3}#{1,6}\s+/gmu, '')
-    .replace(/^\s{0,3}>\s?/gmu, '')
-    .replace(/^\s{0,3}([-*_])(\s*\1){2,}\s*$/gmu, '')
-    .replace(/^(\s*)[-*+]\s+/gmu, '$1• ')
+    .replace(/^[ \t]{0,3}#{1,6}[ \t]+/gmu, '')
+    .replace(/^[ \t]{0,3}>[ \t]?/gmu, '')
+    .replace(/^[ \t]{0,3}([-*_])([ \t]*\1){2,}[ \t]*$/gmu, '')
+    .replace(/^([ \t]*)[-*+][ \t]+/gmu, '$1• ')
     .replace(/\*\*(.+?)\*\*/gu, '$1')
     .replace(/__(.+?)__/gu, '$1')
     .replace(/(^|[^\w*])\*(?!\s)(.+?)(?<!\s)\*(?![\w*])/gu, '$1$2')

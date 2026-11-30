@@ -290,3 +290,50 @@ describe('plain text in field drafts (QF.79)', () => {
     expect(fill.kind === 'fill' && fill.changes[0]!.after).toBe('Rook');
   });
 });
+
+describe('QF.78 review round 1: nouns in plain questions, everyday asks', () => {
+  const form: DraftField[] = [
+    { key: 'name', label: 'Name', value: '' },
+    { key: 'level', label: 'Level', value: '' },
+    { key: 'text', label: 'Identify text', value: '' },
+    { key: 'description', label: 'Description', value: '' },
+  ];
+  it('a plain question with a text noun in it gets no Insert', () => {
+    for (const q of [
+      'What does the Identify text do?',
+      'What are the notes on Jake?',
+      'Is the description too long?',
+      'What does the lore say about the reef?',
+      "What's the summary of last session?",
+    ]) {
+      expect(insertTarget(q, form), q).toBeNull();
+    }
+  });
+  it('everyday asks for text or a value get Insert', () => {
+    expect(insertTarget('Can you give me a name?', form)?.key).toBe('name');
+    expect(insertTarget('Any ideas for the name?', form)?.key).toBe('name');
+    expect(insertTarget('Give me a one-liner for this', form)?.key).toBe('text');
+    expect(insertTarget('Give them a backstory', form)?.key).toBe('text');
+    expect(insertTarget('Trim this down', form)?.key).toBe('text');
+    expect(insertTarget('Shorten the description', form)?.key).toBe('description');
+  });
+});
+
+describe('QF.79 review round 1: blank lines and long whitespace', () => {
+  it('keeps paragraph breaks before headings and quotes', () => {
+    expect(stripMarkdown('a\n\n# H\nb')).toBe('a\n\nH\nb');
+    expect(stripMarkdown('a\n\n> q')).toBe('a\n\nq');
+    expect(stripMarkdown('one\n\n- x\n- y\n\ntwo')).toBe('one\n\n• x\n• y\n\ntwo');
+  });
+  it('keeps System labels and bracketed names', () => {
+    for (const t of ['[Archer – lvl 5]', '[Iron Sword] (rare)', '-5 gold and A - B']) {
+      expect(stripMarkdown(t)).toBe(t);
+    }
+  });
+  it('runs in linear time on long whitespace runs', () => {
+    const big = `x${' \n'.repeat(20000)}y`;
+    const t0 = performance.now();
+    stripMarkdown(big);
+    expect(performance.now() - t0).toBeLessThan(200);
+  });
+});

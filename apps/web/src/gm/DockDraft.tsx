@@ -43,12 +43,22 @@ export function writableFields(context: PageContext): DraftField[] {
  * a form the dock cannot write), so the answer never reads only "Proposed
  * changes for this form:".
  */
+export const READ_ONLY_NOTES = {
+  reopened: 'Shown only: ask again on the form to fill it.',
+  moved: 'This answer was for another form or record: open it again to use it.',
+  noWriter: 'The dock can’t fill this form: copy what you need.',
+  same: 'The form already holds these values.',
+} as const;
+
 export function ReadOnlyFill({
   answer,
   fields,
+  reason = 'reopened',
 }: {
   answer: string;
   fields: readonly { key: string; label: string }[];
+  /** Why the list cannot apply here (review round 1): picks the line under it. */
+  reason?: keyof typeof READ_ONLY_NOTES;
 }) {
   const values = useMemo(() => fillValues(answer, fields), [answer, fields]);
   if (values === null) return null;
@@ -63,7 +73,12 @@ export function ReadOnlyFill({
           </li>
         ))}
       </ul>
-      <p className="muted small">Shown only: open the form and ask again to fill it.</p>
+      <p
+        className="muted small"
+        data-testid={reason === 'moved' ? 'claude-dock-draft-moved' : undefined}
+      >
+        {READ_ONLY_NOTES[reason]}
+      </p>
     </div>
   );
 }
@@ -197,10 +212,11 @@ export function DockDraft({
   ) : null;
   if (askedAt === null || moved || proposal.kind === 'none') {
     if (fillValues(answer) !== null) {
+      const reason =
+        askedAt === null ? 'reopened' : moved ? 'moved' : fields.length === 0 ? 'noWriter' : 'same';
       return (
         <>
-          {movedNote}
-          <ReadOnlyFill answer={answer} fields={context.fields} />
+          <ReadOnlyFill answer={answer} fields={context.fields} reason={reason} />
           {note && (
             <p className="err" role="alert">
               {note}
