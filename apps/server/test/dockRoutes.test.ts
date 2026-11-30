@@ -40,6 +40,9 @@ describe('the dock request (MX.2)', () => {
     expect(content).toContain('- Description [unsaved]: Tidal');
     expect(content).toContain('Shorter?');
     expect(r.system).toContain('[unsaved]');
+    // MX.6 (D369): new records as a content file; never skill offers or evolutions.
+    expect(r.system).toContain('"format": "the-system/content"');
+    expect(r.system).toContain('never write skillOffers or evolutions');
   });
 
   it('the route sends what the browser reported and answers with the text', async () => {

@@ -174,7 +174,15 @@ export function buildDockRequest(
       'one fenced json block {"fill": {"<field label>": "<new text>"}} using only the fields listed ' +
       'under "Fields Claude can fill", leaving out fields you would not change. When the GM asks ' +
       'for text for one field, answer with just that text, ready to paste. Nothing you write is ' +
-      'saved until the GM saves the form.',
+      'saved until the GM saves the form. ' +
+      // MX.6 (D369): new records come back as one content-format file, which
+      // the dock opens in the Import content preview for the GM to approve.
+      'When the GM asks for new things (NPCs, items, skills, titles, quests, places, shops, ' +
+      'bestiary entries, notes), write one short sentence and then one fenced json block holding ' +
+      'a content file {"format": "the-system/content", "version": 1, ...} using only the sections ' +
+      'skills, items, titles, bestiary, quests, regions, shops and gmNotes. Never change a ' +
+      "character's XP, levels, stats, pools or inventory, and never write skillOffers or evolutions: " +
+      'those stay the GM’s.',
     // MX.4: earlier turns of the thread first; the page block goes only with
     // the new question (it is what the GM is looking at now).
     messages: [
