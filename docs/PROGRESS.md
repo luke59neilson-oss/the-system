@@ -1,7 +1,7 @@
 # Progress
 
-**Status:** building MX (Claude dock): MX.6 built and reviewed (2 rounds) on `wip/MX.6` (tip c6423dd), not yet merged; sweep C done 2026-11-30.
-**Next item:** resume `wip/MX.6` (see the last entry): `npm run build` + MX.6/MX.5/M9.3 e2e on c6423dd, merge to main, check MX.6; then QF.77–QF.80 (sweep C dock UX); then MX.A.
+**Status:** building MX (Claude dock): MX.6 and QF.77–QF.80 checked 2026-11-30; MX.A started on `wip/MX.A` (GM-GUIDE dock section written).
+**Next item:** resume `wip/MX.A`: full e2e suite (`npm run e2e`, both projects), `fable` review, then the preview note (see the last entry).
 **Blockers:** none
 
 ## Run log
@@ -1812,3 +1812,13 @@ next item, blockers. -->
 - **Where I stopped (`wip/MX.6`, base 727ff1e, tip c6423dd; main merged in at 1efc6c1):** next: `npm run build`, run `e2e/MX.6.spec.ts`, MX.5, M9.3, MW.3 (the e2e was green at 90795ea; the later commits change engine content sections, the dock prompt and the refusal only), merge into main (`git merge origin/main` first), check MX.6, log the round-1/2 Lows (old-answer Preview replaces Import content without asking; canary checks bestiary names only) in the QUALITY backlog. Then QF.77–QF.80, then MX.A.
 - Tests: `npm run check` 2310 on wip/MX.6 (c6423dd); MX.6 e2e green at 90795ea (fork and reviewer); full e2e not run this run. Engine coverage not read (content sections added; engine content tests green).
 - Open `wip/*` branches: `wip/MX.6`. Blockers: none.
+
+### Run · 2026-11-30 04:06–04:50 UTC (close-out at minute 42, end minute 44)
+- Close-out at minute 42: MX.A started and handed to `wip/MX.A` at 42; its remaining steps (full e2e suite of 10+ min, then a `fable` review) cannot finish before the 52 hard stop.
+- Preflight: no `add_repo` tool; repo already at /home/claude/the-system (`npm run sync`, main at 8c921a4). `npm ci` needed (fresh container). Lock pushed cleanly; vitest 5.1.2; sonnet reviewers work (worktree; Agent blocks, so reviewers ran as parallel batches, QF.80 built by a fork alongside). No new answers. CI on main green at 727ff1e. Hour 04: no efficiency check or sweep.
+- MX.6: resumed `wip/MX.6` (c6423dd + main): build, MX.6/MX.5/M9.3/MW.3 e2e 7/7, check 2310 → merged to main, checked; review Lows to backlog.
+- QF.77 (read-only Fill values when the list can't apply, D375), QF.78 (Insert only for a draft that fits a field, D376), QF.79 (plain text in field drafts, D377), QF.80 (Dock: spend line in co-DM settings and panel, D378): sonnet round 1 2 M each on 77–79, 1 M on 80; round 2 on 77–79 found 1 M (QF.78 verbs in how-to questions), fixed and verified by me (D379); QF.80 e2e now asserts the live reread (mutation caught). All four checked.
+- Tests: `npm run check` 2330 green; dock/spend e2e (QF.77–80, MX.*, MC.1, MC.A, MD.1, M9.3) 23/23 green. Full `npm run e2e` started but hit my 10-minute tool limit with 0 failures in what ran: not a complete run. Engine coverage not read (no engine changes).
+- **Where I stopped (`wip/MX.A`, base 48f162a, tip 082df51):** GM-GUIDE "The Claude dock" section written. Next: run the full suite (`npm run e2e` in the background or split by file, since one foreground call caps at 10 min), launch the `fable` milestone review, fix findings, check MX.A, merge; then put "Preview ready: Actions → Release → Run workflow (MX)" in Status (the push to `release` is refused here).
+- Open `wip/*` branches: `wip/MX.A`. Blockers: none.
+
