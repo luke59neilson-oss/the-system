@@ -392,11 +392,42 @@ export function e2eQuickResponse(prompt: string, role: 'fast' | 'strong'): strin
 /**
  * MX.5, TEST ONLY: a dock question holding "DESCRIBE" gets a one-field draft
  * (Insert); one holding "FILL NPC" gets a fill block for the NPC form.
+ * MX.6: one holding "BANDITS" gets three bestiary NPCs in the content format
+ * plus a fourth that breaks a rule (grade "Z"), to be flagged in the preview.
  */
 export function e2eDockDraft(prompt: string): string | null {
   const asks = prompt.slice(prompt.lastIndexOf('The GM asks:'));
   if (asks.includes('DESCRIBE'))
     return 'Reef archers who loose arrows with the tide at their backs.';
+  if (asks.includes('BANDITS')) {
+    const npc = (name: string, level: number, grade = 'F') => ({
+      name,
+      label: 'River bandit',
+      grade,
+      level,
+      tiers: [{ minRarity: 'common', text: `[River Bandit – lvl ${level}]` }],
+      notes: `${name} works the ferry crossing.`,
+    });
+    return (
+      'Three bandits for the river crossing, and a fourth for later.\n\n```json\n' +
+      JSON.stringify(
+        {
+          format: 'the-system/content',
+          version: 1,
+          title: 'River crossing bandits',
+          bestiary: [
+            npc('Marrow Fen', 6),
+            npc('Sall Reed', 5),
+            npc('Old Tusk', 8),
+            npc('Grey Kell', 9, 'Z'),
+          ],
+        },
+        null,
+        2,
+      ) +
+      '\n```'
+    );
+  }
   if (asks.includes('FILL NPC')) {
     return (
       'Here is a river bandit for this form.\n\n```json\n' +

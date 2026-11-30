@@ -50,6 +50,8 @@ export interface IncomingContent {
   readonly seq: number;
   /** Written by the co-DM: the window says to check it before applying. */
   readonly generated?: boolean;
+  /** MX.6: who wrote it, for that note (default the co-DM). */
+  readonly by?: 'co-DM' | 'Claude';
   /** QF.50: the generation kind asked for; entries of other kinds start unticked. */
   readonly kind?: string;
   /** MW.3: the GM's story idea this generation used; approving it marks the idea used. */
@@ -94,6 +96,7 @@ export function ContentImport({
   const [fileText, setFileText] = useState('');
   const [fileName, setFileName] = useState('');
   const [generated, setGenerated] = useState(false);
+  const [genBy, setGenBy] = useState<'co-DM' | 'Claude'>('co-DM');
   const [genKind, setGenKind] = useState<string | undefined>(undefined);
   const [genIdea, setGenIdea] = useState<UsedIdea | null>(null);
   // MW.3: the idea just marked used, with its Undo.
@@ -171,6 +174,7 @@ export function ContentImport({
         setFileText(text);
         setFileName(name);
         setGenerated(isGenerated);
+        setGenBy(incoming.by ?? 'co-DM');
         setGenKind(kind);
         setGenIdea(isGenerated ? (incoming.idea ?? null) : null);
         setMarkedIdea(null);
@@ -342,7 +346,9 @@ export function ContentImport({
           </p>
           {generated && (
             <p className="small muted" data-testid="import-generated-note">
-              Written by the co-DM: read it before you apply it.
+              {genBy === 'Claude'
+                ? 'Drafted by Claude in the dock: read it before you apply it. Apply creates the ticked entries.'
+                : 'Written by the co-DM: read it before you apply it.'}
             </p>
           )}
           {preview.errors.length > 0 && (

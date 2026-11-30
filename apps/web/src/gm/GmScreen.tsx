@@ -604,7 +604,14 @@ function GmConsole({
         {/* MX.1: the Claude dock, on every page of an open campaign (DESIGN §11a). */}
         {state && (
           <Suspense fallback={null}>
-            <ClaudeDock gmKey={gmKey} onOpenSettings={() => openWindow('codm-settings')} />
+            <ClaudeDock
+              gmKey={gmKey}
+              onOpenSettings={() => openWindow('codm-settings')}
+              onCreate={(c) => {
+                setIncoming((cur) => ({ ...c, seq: (cur?.seq ?? 0) + 1 }));
+                openWindow('import');
+              }}
+            />
           </Suspense>
         )}
       </main>

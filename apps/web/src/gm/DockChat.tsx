@@ -14,6 +14,7 @@ import {
   type ChatView,
 } from './dockChatModel';
 import { DockDraft } from './DockDraft';
+import type { IncomingContent } from './ContentImport';
 import { placeOf } from './dockDraftModel';
 import { displayAnswer } from './dockDraftModel';
 import { describeContext, type PageContext } from './pageContext';
@@ -47,7 +48,16 @@ type ServerEvent =
 
 type StoredMessage = { role: 'user' | 'assistant'; text: string; stopped?: boolean };
 
-export function DockChat({ gmKey, context }: { gmKey: string; context: PageContext }) {
+export function DockChat({
+  gmKey,
+  context,
+  onCreate,
+}: {
+  gmKey: string;
+  context: PageContext;
+  /** MX.6: drafted records go to Import content. */
+  onCreate?: ((content: Omit<IncomingContent, 'seq'>) => void) | undefined;
+}) {
   const headers = useRef({ 'x-gm-key': gmKey });
   headers.current = { 'x-gm-key': gmKey };
   const [threads, setThreads] = useState<ThreadSummary[] | null>(null);
@@ -378,6 +388,7 @@ export function DockChat({ gmKey, context }: { gmKey: string; context: PageConte
                   answer={m.text}
                   context={context}
                   askedAt={askedAt}
+                  onCreate={onCreate}
                 />
               )}
             {m.costLine && i === lastAnswer && (

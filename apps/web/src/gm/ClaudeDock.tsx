@@ -1,3 +1,4 @@
+import type { IncomingContent } from './ContentImport';
 import {
   useCallback,
   useEffect,
@@ -77,9 +78,12 @@ const NUDGE = 20;
 export function ClaudeDock({
   gmKey,
   onOpenSettings,
+  onCreate,
 }: {
   gmKey: string;
   onOpenSettings: () => void;
+  /** MX.6: drafted records go to Import content. */
+  onCreate?: ((content: Omit<IncomingContent, 'seq'>) => void) | undefined;
 }) {
   const [saved, setSaved] = useState<DockState>(() => parseDock(readStore(STORE)));
   const vp = useViewport();
@@ -301,7 +305,7 @@ export function ClaudeDock({
                 </button>
               </div>
             ) : (
-              <DockChat gmKey={gmKey} context={context} />
+              <DockChat gmKey={gmKey} context={context} onCreate={onCreate} />
             )}
             <p className="muted claude-dock-hint">
               {shortcut} opens and closes this. Esc collapses it.

@@ -9,6 +9,8 @@ import {
   undoValues,
   type DraftField,
 } from './dockDraftModel';
+import { createDraftFrom, draftSummary } from './dockCreateModel';
+import type { IncomingContent } from './ContentImport';
 import type { PageContext } from './pageContext';
 import { useContextWriter } from './PageContextReport';
 
@@ -39,12 +41,15 @@ export function DockDraft({
   answer,
   context,
   askedAt,
+  onCreate,
 }: {
   question: string;
   answer: string;
   context: PageContext;
   /** placeOf(context) when the question was sent; null for an earlier thread's answer. */
   askedAt: string | null;
+  /** MX.6: hands drafted records to Import content (its preview and Apply). */
+  onCreate?: ((content: Omit<IncomingContent, 'seq'>) => void) | undefined;
 }) {
   const write = useContextWriter();
   const fields = useMemo(() => writableFields(context), [context]);
@@ -52,6 +57,8 @@ export function DockDraft({
   const [unticked, setUnticked] = useState<ReadonlySet<string>>(new Set());
   const [done, setDone] = useState<Done | null>(null);
   const [note, setNote] = useState<string | null>(null);
+  const create = useMemo(() => createDraftFrom(answer), [answer]);
+  const [previewed, setPreviewed] = useState(false);
   // MX.5 review round 1 (D366): the answer belongs to the form and record it
   // was asked about; if the GM has moved to another, it offers nothing there.
   // Review round 2 (D368): the place is taken when the question is sent, not
@@ -109,6 +116,42 @@ export function DockDraft({
             {note}
           </p>
         )}
+      </div>
+    );
+  }
+  // MX.6 (D369): an answer holding new records in the content format offers
+  // Preview, which opens them in Import content; its rule checks and Apply
+  // are the only way they are created. This needs no open form, so it is
+  // offered wherever the GM is now.
+  if (create !== null && onCreate) {
+    const { counts, refused, text } = create;
+    return (
+      <div className="claude-dock-draft" data-testid="claude-dock-create">
+        {counts.length > 0 ? (
+          <>
+            <button
+              type="button"
+              onClick={() => {
+                onCreate({ text, name: 'Claude dock draft', generated: true, by: 'Claude' });
+                setPreviewed(true);
+              }}
+            >
+              Preview {draftSummary(counts)}
+            </button>
+            <p className="muted small">
+              {previewed
+                ? 'Opened in Import content: tick what to create, then Apply.'
+                : 'Nothing is created until you Apply it in Import content.'}
+            </p>
+          </>
+        ) : (
+          <p className="muted">This draft has nothing the dock can create.</p>
+        )}
+        {refused.map((r) => (
+          <p key={r} className="err" role="alert">
+            Left out: {r}
+          </p>
+        ))}
       </div>
     );
   }

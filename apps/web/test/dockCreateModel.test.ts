@@ -51,7 +51,11 @@ const ctx: CommandContext = {
   })(),
 };
 function campaign(): Campaign {
-  const r = execute(emptyCampaign(), { type: 'campaign.create', name: 'Reef', rules: DEFAULT_RULES }, ctx);
+  const r = execute(
+    emptyCampaign(),
+    { type: 'campaign.create', name: 'Reef', rules: DEFAULT_RULES },
+    ctx,
+  );
   if (!r.ok) throw new Error(r.error);
   return r.campaign;
 }

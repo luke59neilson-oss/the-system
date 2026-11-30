@@ -89,6 +89,12 @@ describe('matching a draft to the form (MX.5)', () => {
     expect(displayAnswer('```json\n{"fill":{}}\n```')).toBe('Proposed changes for this form:');
     expect(displayAnswer('```json\n{"a":1}\n```')).toBe('```json\n{"a":1}\n```');
   });
+
+  it('shows a drafted-records answer without its content block (MX.6)', () => {
+    const block = { format: 'the-system/content', version: 1, bestiary: [] };
+    expect(displayAnswer(fence(block))).toBe('Here you go.');
+    expect(displayAnswer('```json\n' + JSON.stringify(block) + '\n```')).toBe('Drafted records:');
+  });
 });
 
 describe('insert, apply and undo (MX.5)', () => {

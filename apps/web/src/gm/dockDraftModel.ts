@@ -54,9 +54,13 @@ export function answerText(answer: string): string {
 /** What the dock shows of an answer: a fill block is shown as the Fill list instead. */
 export function displayAnswer(answer: string): string {
   const m = FENCE.exec(answer);
-  if (!m || !/"fill"\s*:/u.test(m[1]!)) return answer;
+  if (!m) return answer;
+  // MX.6: a content-format block (new records) shows as its Preview button.
+  const records = /"format"\s*:\s*"the-system\/content"/u.test(m[1]!);
+  if (!records && !/"fill"\s*:/u.test(m[1]!)) return answer;
   const rest = answerText(answer);
-  return rest === '' ? 'Proposed changes for this form:' : rest;
+  if (rest !== '') return rest;
+  return records ? 'Drafted records:' : 'Proposed changes for this form:';
 }
 
 /**
