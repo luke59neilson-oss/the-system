@@ -66,7 +66,7 @@ describe('matching a draft to the form (MX.5)', () => {
     expect(insertTarget('Write a description', classForm)?.key).toBe('description');
     expect(insertTarget('A better name please', classForm)?.key).toBe('name');
     expect(insertTarget('Write the identify text', npcForm)?.key).toBe('text');
-    expect(insertTarget('Something', npcForm)?.key).toBe('text');
+    expect(insertTarget('Something about the reef', npcForm)).toBeNull();
     expect(insertTarget('x', [{ key: 'name', label: 'Name', value: '' }])).toBeNull();
   });
 
@@ -227,5 +227,31 @@ describe('a Fill answer that cannot apply shows its values read-only (QF.77)', (
     expect(fillValues('```json\n{"fill": {}}\n```')).toBeNull();
     expect(fillValues('```json\n{"format": "the-system/content", "npcs": []}\n```')).toBeNull();
     expect(fillValues('```json\n{"fill": "nope"}\n```')).toBeNull();
+  });
+});
+
+describe('Insert only for a draft that fits a field (QF.78)', () => {
+  it('a plain question gets no Insert, even when it names a field', () => {
+    for (const q of [
+      'what level is the party?',
+      'What level is the party',
+      'Who is the strongest NPC?',
+      'is this name taken?',
+      'How many skills does Jake have',
+    ]) {
+      expect(insertTarget(q, npcForm), q).toBeNull();
+      expect(proposalFor(q, 'They are level 4.', npcForm), q).toEqual({ kind: 'none' });
+    }
+  });
+  it('asking for text for a field, or a new value of one, offers Insert', () => {
+    expect(insertTarget('Describe this bandit', npcForm)?.key).toBe('text');
+    expect(insertTarget('Some notes on the reef', classForm)?.key).toBe('description');
+    expect(insertTarget('Can you write a description?', classForm)?.key).toBe('description');
+    expect(insertTarget("What's a better name?", classForm)?.key).toBe('name');
+    expect(insertTarget('Flesh out the lore', classForm)?.key).toBe('description');
+    expect(insertTarget('Name: something tidal', classForm)?.key).toBe('name');
+  });
+  it('a request for text on a form with no long field and no named field offers nothing', () => {
+    expect(insertTarget('Write something', [{ key: 'name', label: 'Name', value: '' }])).toBeNull();
   });
 });

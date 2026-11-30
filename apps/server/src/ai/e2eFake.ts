@@ -394,9 +394,11 @@ export function e2eQuickResponse(prompt: string, role: 'fast' | 'strong'): strin
  * (Insert); one holding "FILL NPC" gets a fill block for the NPC form.
  * MX.6: one holding "BANDITS" gets three bestiary NPCs in the content format
  * plus a fourth that breaks a rule (grade "Z"), to be flagged in the preview.
+ * QF.78: "what level is the party?" gets a plain answer that fits no field.
  */
 export function e2eDockDraft(prompt: string): string | null {
   const asks = prompt.slice(prompt.lastIndexOf('The GM asks:'));
+  if (asks.includes('what level is the party?')) return 'They are level 4.';
   if (asks.includes('DESCRIBE'))
     return 'Reef archers who loose arrows with the tide at their backs.';
   if (asks.includes('BANDITS')) {

@@ -131,17 +131,34 @@ export function fillValues(
   }));
 }
 
+/** Words that ask the dock to write text (QF.78, DESIGN §11a "a draft that fits a field"). */
+const ASKS_FOR_TEXT =
+  /\b(write|draft|describe|rewrite|reword|polish|improve|expand|flesh|suggest|come up with|make up|summari[sz]e|description|notes?|lore|hook|flavou?r|blurb|text|summary|details|tagline|motto)\b/iu;
+/** Words that ask for a new value of a named field ("a better name"). */
+const ASKS_FOR_VALUE = /\b(good|better|new|another|alternative|different|fitting|catchier)\b/iu;
+/** A plain question: starts with a question word or ends in "?". */
+const PLAIN_QUESTION =
+  /^\s*(what|what's|whats|how|who|whom|whose|which|when|where|why|is|are|was|were|does|do|did|has|have|had|can|could|should|will|would)\b|\?\s*$/iu;
+
 /**
- * The field a plain answer is for: the one the question names (longest label
- * first, so "Identify text" wins over "text"), else the form's first long
- * text field. Null when the form has none.
+ * The field a plain answer is for (QF.78): only when the question asks for
+ * text for one. It is the field the question names (longest label first, so
+ * "Identify text" wins over "text"), else the form's first long text field.
+ * A field named only inside a plain question ("what level is the party?")
+ * does not count, unless the question asks for a new value of it ("what's a
+ * better name?"). Null otherwise, so a plain answer offers no Insert.
  */
 export function insertTarget(question: string, fields: readonly DraftField[]): DraftField | null {
   const q = ` ${norm(question)} `;
   const named = [...fields]
     .sort((a, b) => norm(b.label).length - norm(a.label).length)
     .find((f) => norm(f.label) !== '' && q.includes(` ${norm(f.label)} `));
-  return named ?? fields.find(isLong) ?? null;
+  const asksText = ASKS_FOR_TEXT.test(question);
+  if (named) {
+    const plain = PLAIN_QUESTION.test(question);
+    return asksText || !plain || ASKS_FOR_VALUE.test(question) ? named : null;
+  }
+  return asksText ? (fields.find(isLong) ?? null) : null;
 }
 
 /** What the dock offers under an answer, for the open form's writable fields. */
