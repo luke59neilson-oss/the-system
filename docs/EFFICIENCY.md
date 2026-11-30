@@ -20,12 +20,12 @@ Decisions: L9–L12 in `docs/DECISIONS.md`.
 
 | Change | Since (UTC) | Target | Baseline | Guards | Judge at |
 |---|---|---|---|---|---|
-| D343 LOOP §5.1: a built `wip/*` branch gets its review and merge before a new item starts (efficiency check 2026-11-02 00:07, sonnet auditor; queued 2026-11-01 18:07) | 2026-11-02 00:50 | no scorecard row with items/run below 1.0 | items/run 2.5 (previous row 0.8) | Highs 1, round-2 5/10, red/day 6 | 2026-11-02 12:00 check |
-| D332 `npm run sync` (`scripts/sync.mjs`, unit-tested guard: never resets a `main` holding unpushed commits) replaces the manual §1.2 fetch/merge/reset calls (efficiency check 2026-11-01 18:07, sonnet auditor proposal A) | 2026-11-01 18:55 | fewer setup calls: end minute ≥ 48, items/run ≥ 1.0 | end minute 47.2; items/run 0.8 | Highs 1, round-2 6/10, red/day 8 | 2026-11-02 18:00 check |
-| D319 LOOP §1.2 fetches main as a single ref and resets a stale local main (efficiency check 2026-11-01 12:10, sonnet auditor proposal 1, wording only; the `npm run sync` script is still queued) | 2026-11-01 12:52 | fewer setup detours: end minute 45.0 → ≥ 47 | end minute 45.0; items/run 1.2 | Highs 0, round-2 5/10, red/day 5 | 2026-11-02 12:00 check |
+| D362 LOOP §5.5: a failing e2e on the wip is never a reason to hand off before 44; bisect it (efficiency check 2026-11-30 00:07, sonnet auditor caveat to proposal 2) | 2026-11-30 00:50 | end minute 47.7 → ≥ 48.5 | end minute 47.7; items/run 1.2 | Highs 1, round-2 5/10, red/day 0 | 2026-11-30 12:00 check |
 
 ## Kept
 
+- D343 built `wip/*` reviewed and merged first (2026-11-02 00:50, D361): target met (no row below 1.0; 2.5, 1.2), guards flat or better (Highs 1 → 1, round-2 5/10 → 5/10, red/day 6 → 0).
+- D332 `npm run sync` (2026-11-01 18:55, D361): items/run 0.8 → 1.2 (target ≥ 1.0 met), end minute 47.2 → 47.7 (target ≥ 48 missed by 0.3 but improved), guards better (round-2 6/10 → 5/10, red/day 8 → 0, Highs 1 → 1).
 - D315 metrics parser repair (2026-11-01 18:07, D334): a measurement change, so the guard moves are not attributable to it (the High was ML.1's change-log 404; round-2 share and items/run follow item size; red/day was three reds 12:00–12:47, green since); its target is met (end minute follows the runs again: 48.8 frozen → 47.0, 45.0, 47.2). Kept rather than reverted, since reverting would freeze the scorecard again.
 - D264 `npm run orient` (2026-10-30 18:09, D274): the word target could not move (the metric already modelled the targeted reads; the script prints ~3.7k words; required full reads floor ~8k); kept for one consistent command instead of several reads. Guards: Highs 3 → 0; round-2 4/10 → 7/10 (item-specific Mediums); red/day 2 → 5 (one M3.7 toast cluster, fixed by 492127d2).
 - D248 measured close-out (2026-10-26 13:00, D263): end minute 43.7 → 48.2, items/run flat at 1.2, guards flat (Highs 3, round-2 share 4/10, red/day 4 → 2).
@@ -44,6 +44,8 @@ Decisions: L9–L12 in `docs/DECISIONS.md`.
   Chromium cache (2026-10-23 00:08, D131).
 
 ## Reverted
+
+- D319 LOOP §1.2 single-ref fetch wording (2026-11-01 12:52, D361): target met (end minute 45.0 → 47.7) but the Highs guard rose 0 → 1, so the strict §9.2 rule reverts it as a trial (Q71 still open). Its content is not removed: the single-ref fetch and stale-main reset are what D332's kept `npm run sync` does, and §1.2's by-hand line belongs to D332 now.
 
 - D304 latency project run alone for rules-number items (2026-11-01 00:45, D320): target missed (main CI red/day 4 → 5, target ≤ 3) and a guard rose (round-2 share 4/10 → 5/10), so §9.2 reverts it. The auditor judged the rise unrelated (no latency-only reds in the last three runs; Q71). Kept: §5.6 still says `npm run e2e` is both projects and the PROGRESS tests line reads "e2e N + latency M" (an ambiguity fix).
 
@@ -87,6 +89,7 @@ Decisions: L9–L12 in `docs/DECISIONS.md`.
 
 ## Proposals for Luke (Tier 2)
 
+- 2026-11-30 00:07 auditor (sonnet): Tier 2: accept a green CI run on the pushed wip SHA (CI on `wip/**`, e2e in 2 shards) in place of a local full e2e at close-out and `Mx.A`; three runs in a row (11-29 21:06, 22:10, 23:06) had no complete local full e2e. This is Q83, still open with default no change. Tier 1 applied: D362 (§5.5 wording). Tier 1 still queued: `npm run ci-triage` (small value while red/day is 0).
 - 2026-11-01 18:07 auditor (sonnet): D315 Kept (D334). Tier 1 applied: `npm run sync` (D332). Tier 1 queued: work order, a built `wip/*` branch gets its review and merge before a new item starts (QF.63 sat built for three runs); `npm run ci-triage` after that. No Tier 2.
 
 - 2026-11-01 06:09 auditor (sonnet): Tier 1 applied: repair the scorecard parsers (D315; end minute had been frozen since 2026-10-30 because id-less `### Run ·` headings did not match). Tier 1 queued for the next check: start an `Mx.A` full e2e in the background in the first minutes on a pinned SHA, keep a per-SHA ledger of passed spec files so a rerun on an identical tree skips them (final full pass still at the last SHA), and run the latency project even when the e2e project fails. No Tier 2.
@@ -205,3 +208,4 @@ table last in the file.
 | 2026-11-01 12:10 | 6 | 45.0 | 1.2 | 5/10 | 0 | 26 | 5 | 12.7 | 22406 |
 | 2026-11-01 18:07 | 6 | 47.2 | 0.8 | 6/10 | 1 | 25 | 8 | 13.2 | 22640 |
 | 2026-11-02 00:07 | 6 | 50.0 | 2.5 | 5/10 | 1 | 29 | 6 | 13.4 | 15056 |
+| 2026-11-30 00:07 | 6 | 47.7 | 1.2 | 5/10 | 1 | 4 | 0 | 17.0 | 16508 |

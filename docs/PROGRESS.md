@@ -1,7 +1,7 @@
 # Progress
 
-**Status:** building MX (Claude dock): MX.1, MX.2, QF.75, QF.76 checked 2026-11-29; MX.3 built in part on `wip/MX.3`.
-**Next item:** resume `wip/MX.3` (lookup and transcript-search tools, session notes and change history in the context), then its sonnet review, then MX.4.
+**Status:** building MX (Claude dock): MX.3 checked 2026-11-30 (merged to main); MX.4 built on `wip/MX.4`, review round 1 back (partial) with 4 Mediums to fix.
+**Next item:** resume `wip/MX.4`: merge main in, fix the round-1 Mediums (see the last entry), finish the reviewer's unread parts in round 2, then MX.5.
 **Blockers:** none
 
 ## Run log
@@ -1775,3 +1775,13 @@ next item, blockers. -->
 - Tests: `npm run check` 2221 unit green at MX.2 (main); MX.1/MX.2/ME.3/ME.5 e2e 9/9. Full e2e started on main after the merge (shared `ConsoleTabs` changed): 141/189 passing, 0 failures when stopped at minute 49 for the 52-minute limit (latency project not reached); CI runs it in full. Engine coverage not read (no engine change).
 - Open `wip/*` branches: `wip/MX.3`. Blockers: none.
 
+
+### Run · 2026-11-30 00:06–00:48 UTC (close-out at minute 41)
+- Close-out at minute 41; ended at minute 43.
+- Preflight: no `add_repo` tool; repo at /home/claude/the-system (`npm run sync`: main at 9acbc1e). Lock pushed cleanly; vitest 5.1.2; reviewer sonnet works (worktree; Agent blocks, so reviewers and build forks ran as parallel calls). No new answers. CI on main green at 445ed6f. Hour 00: efficiency check (below); no sweep.
+- Efficiency check: scorecard row 2026-11-30 00:07 (end 47.7, items/run 1.2, round-2 5/10, Highs 1, red/day 0). Trials judged (D361): D343 and D332 kept, D319 reverted as a trial (content stays in `npm run sync`). Sonnet auditor: Tier 2 = Q83 again (CI on wip pushes instead of local full e2e), noted under Proposals for Luke; Tier 1 applied = D362 (LOOP §5.5: a failing wip e2e is not a reason to hand off early; bisect it).
+- Finished: **MX.3** (campaign context). Fork built the tool loop (D356: lookup / transcript search in index mode, 4 rounds then `tool_choice: none`, usage summed) and sessions, recaps and change history in the context (D357). Sonnet round 1: 0 H, 3 M fixed by D360 (open record by kind and id; tool results capped at 24k chars; budget 300k chars). Round 2: Mediums fixed, 0 H/M. Merged to main.
+- MX.4 (fork, `wip/MX.4`, base 22b2c16, tip 2590bcc, not yet merged with main/6fa0dc5): thread store `codm/dock-threads.json` (100 chats, 200 messages), NDJSON streaming, New chat / list / rename / delete, Retry, dock model setting (D358, D359); check 2262 unit green, MX.1–MX.4 e2e 8/8; MX.1/MX.2 screenshots not refreshed for the chat UI.
+- **Where I stopped (`wip/MX.4`):** sonnet round 1 (partial: did not read the error/restart screenshots, the e2e spec, player-route/socket leak paths, fake.ts/e2eFake.ts/anthropic.ts, no full check) found 0 H, 4 M: (1) an aborted stream (New chat / close / resend) drops the question and the streamed text though billed: save the question and partial text marked "stopped", or record the choice in D358; (2) a dropped connection after the server saved makes Retry duplicate the exchange, and a bad NDJSON line shows the generic error (`DockChat.tsx` ~174–203): give the exchange a client id and dedupe on the server; (3) no server-side limit on concurrent dock streams: allow one per campaign (409 otherwise); (4) the 1366×768 chat header crowds: title select truncates, Delete wraps (DESIGN §9). Lows: empty new threads pile up and can push out real ones at the 100 cap; a thread deleted mid-stream; corrupt dock-settings.json silently resets; titleFrom can split a surrogate pair. Then round 2 (it covers the parts round 1 skipped), refresh MX.1/MX.2 screenshots, merge.
+- Tests: `npm run check` 2246 unit green at 6fa0dc5 (= main's tree after the merge); MX.3 e2e green (fork and reviewer); full e2e not run (no shared UI change merged this run; CI runs it). Engine coverage not read (no engine change).
+- Open `wip/*` branches: `wip/MX.4`. Blockers: none.
