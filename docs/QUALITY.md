@@ -476,6 +476,7 @@ lowered by their verifiers and folded into the Low batches.
 - ML.4 review (Low): the quick-response setup is not in backups or exports, so a restored copy takes the laptop's old setup, and the demo copies it too; the settings form reloads by campaign name, so switching to a restored copy with the same name keeps the old form.
 - ML.3 review (Low): the contest form keeps its attacker choice when the GM changes sides (`Encounter.tsx` ~130); consider resetting it to side A.
 - MX.6 review (sonnet, rounds 1–2, Low): Preview on an old dock answer replaces Import content without asking; the MX.6 canary checks bestiary names only (other created kinds not scanned).
+- QF.77–80 reviews (sonnet, Low): read-only footer 'same' also shows when fill keys match no writable field; moved/noWriter/same footers have no test; QF.78 heuristic is English-only and still misses 'Name the bandit', 'I need a description'; stripMarkdown turns a line-start '+ 5 gold' or '* note' into a bullet, breaks links with ')' in the URL; QF.80: `keepDock` keeps the old session's Dock line until the next reread; both co-DM views refetch on one dock answer; no test that `dockSpend` resets with the session or excludes quick responses.
 
 ## Final review (M11.5)
 

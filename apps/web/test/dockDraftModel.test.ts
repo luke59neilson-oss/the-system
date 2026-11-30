@@ -337,3 +337,25 @@ describe('QF.79 review round 1: blank lines and long whitespace', () => {
     expect(performance.now() - t0).toBeLessThan(200);
   });
 });
+
+describe('QF.78 review round 2: verbs in a how-to question', () => {
+  const form: DraftField[] = [
+    { key: 'name', label: 'Name', value: '' },
+    { key: 'level', label: 'Level', value: '' },
+    { key: 'text', label: 'Identify text', value: '' },
+  ];
+  it('a how-to question with a writing verb gets no Insert; a request does', () => {
+    for (const q of [
+      'How do I add a condition?',
+      'How do I create a character?',
+      'What tone does the Rook have?',
+      'Should I give them a shield?',
+      'What do I add to Level?',
+      'What options does the Level field have?',
+    ]) {
+      expect(insertTarget(q, form), q).toBeNull();
+    }
+    expect(insertTarget('Could you write the identify text?', form)?.key).toBe('text');
+    expect(insertTarget('Can you add some flavor?', form)?.key).toBe('text');
+  });
+});

@@ -1403,3 +1403,10 @@
 - Round 2 (b1a5972; read only, did not run tests): 0 H, 1 M, 2 L — M the create-request exception matched common words ("Give Jake 500 XP as a reward" passed); L profession skills allowed 20 vs the library's 10.
 - Fixes (D374, c6423dd): the exception needs "a/an/new/<number>" before the record word, negative cases tested; professions capped at 10. Verified by me (round-2 cap): `npm run check` 2310 green. MX.6 e2e not re-run on c6423dd; box left unchecked until the next run runs it and merges. Lows (old-answer Preview, canary scope) to the QUALITY backlog at the next close-out.
 - 2026-11-30 (run 04:06): MX.6 verified on c6423dd merged with main: `npm run build`, MX.6/MX.5/M9.3/MW.3 e2e 7/7 green, `npm run check` 2310 green; merged to main, box checked. Round-1/2 Lows moved to the QUALITY backlog.
+
+### 2026-11-30 · QF.77–QF.80 (sweep C dock UX) · sonnet (worktree)
+- QF.77 r1 (06c2292): 0 H, 2 M, 4 L: footer "open the form and ask again" wrong when the form is open or moved (stacked notes); DockChat live/read-only condition duplicated. Fixed in c155550 (footer by reason; one `hasLiveDraft`).
+- QF.78 r1 (e9e78e5): 0 H, 2 M: misses everyday asks ("Can you give me a name?"); text nouns in plain questions still offered Insert. Fixed in c155550. r2 (c155550): 1 M: writing verbs in how-to questions ("How do I add a condition?") offered Insert → fixed (verbs count in a plain question only as a "Can/Could you…" request; "options" dropped), unit tests, verified by me.
+- QF.79 r1 (2900597): 0 H, 2 M: `^\s` line-start rules ate blank lines; bullet rule quadratic on whitespace. Fixed in c155550 (`[ \t]`), tests for blank lines and a 20k-line timing. r2: fixes confirmed.
+- QF.80 r1 (5e6c399, built by a fork): 0 H, 1 M: e2e reopened settings so never exercised the live reread → e2e now asserts the Dock line while settings stays open; mutation (no `announceSpend`) fails it. Verified by me.
+- Verification: `npm run check` 2330 green; dock/spend e2e (QF.77–80, MX.*, MC.1, MC.A, MD.1, M9.3) 23/23 green. Lows to the QUALITY backlog.

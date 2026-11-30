@@ -140,7 +140,9 @@ const TEXT_NOUNS =
   /\b(description|notes?|lore|hook|flavou?r|blurb|text|summary|details|tagline|motto|backstory|one-liner)\b/iu;
 /** Words that ask for a new value of a named field ("a better name", "ideas for the name"). */
 const ASKS_FOR_VALUE =
-  /\b(good|better|new|another|alternative|different|fitting|catchier|ideas?|options?)\b/iu;
+  /\b(good|better|new|another|alternative|different|fitting|catchier|ideas?)\b/iu;
+/** A plain question phrased as a request to the dock ("Can you write…", "Could you give…"). */
+const REQUEST = /^\s*(can|could|would|will)\s+you\b/iu;
 /** A plain question: starts with a question word or ends in "?". */
 const PLAIN_QUESTION =
   /^\s*(what|what's|whats|how|who|whom|whose|which|when|where|why|is|are|was|were|does|do|did|has|have|had|can|could|should|will|would|any)\b|\?\s*$/iu;
@@ -159,7 +161,10 @@ export function insertTarget(question: string, fields: readonly DraftField[]): D
     .sort((a, b) => norm(b.label).length - norm(a.label).length)
     .find((f) => norm(f.label) !== '' && q.includes(` ${norm(f.label)} `));
   const plain = PLAIN_QUESTION.test(question);
-  const asksText = ASKS_TO_WRITE.test(question) || (!plain && TEXT_NOUNS.test(question));
+  // Review round 2: in a plain question the verbs count only as a request
+  // ("Can you write…"), not a how-to ("How do I add a condition?").
+  const request = !plain || REQUEST.test(question);
+  const asksText = request && (ASKS_TO_WRITE.test(question) || TEXT_NOUNS.test(question));
   if (named) return asksText || !plain || ASKS_FOR_VALUE.test(question) ? named : null;
   return asksText ? (fields.find(isLong) ?? null) : null;
 }

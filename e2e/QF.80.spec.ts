@@ -47,6 +47,8 @@ test("co-DM settings shows the dock's line on the spend counter", async ({ brows
   await dock.getByTestId('claude-dock-message').fill('what level is the party?');
   await dock.getByRole('button', { name: 'Ask', exact: true }).click();
   await expect(dock.getByTestId('claude-dock-answer')).toHaveText('They are level 4.');
+  // Review round 1: settings stayed open beside the dock and rereads at once.
+  await expect(win.getByTestId('codm-dock-spend')).toHaveText(/^Dock: \$\d+\.\d+ · 1 call$/);
   await gm.getByTestId('claude-dock-tab').click();
   await expect(dock).toBeHidden();
 
