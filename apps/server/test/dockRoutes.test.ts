@@ -53,6 +53,8 @@ describe('the dock request (MX.2)', () => {
     const r = buildDockRequest('Page: Library', 'three bandit NPCs');
     expect(r.maxTokens).toBe(DOCK_MAX_TOKENS);
     expect(DOCK_MAX_TOKENS).toBeGreaterThanOrEqual(4000);
+    // Round 2 (D383): the generation's longer timeout for an answer that long.
+    expect(r.timeoutMs).toBeGreaterThanOrEqual(150_000);
     // The schema itself, not just the section names: strict keys the model must use.
     expect(r.system).toContain('Content-format JSON Schema:');
     expect(r.system).toContain('"additionalProperties":false');

@@ -26,12 +26,10 @@ export function characterChangeRefusal(
   question: string,
   characterNames: readonly string[],
 ): string | null {
-  const named = characterNames.find(
-    (n) => n.trim() !== '' && new RegExp(`\\b${escapeRe(n.trim())}\\b`, 'iu').test(question),
-  );
-  if (named === undefined) return null;
   if (!NUMBERS.test(question) || !CHANGE.test(question)) return null;
-  if (!asksToChange(question, named.trim())) return null;
+  // Round 2 (D383): every named character is tried as the object, not only the first.
+  const named = characterNames.find((n) => n.trim() !== '' && asksToChange(question, n.trim()));
+  if (named === undefined) return null;
   if (CREATE_REQUEST.test(question)) return null;
   return (
     `The dock can’t change ${named}’s XP, levels, stats, pools or inventory: ` +
@@ -50,9 +48,10 @@ export function characterChangeRefusal(
  */
 function asksToChange(question: string, name: string): boolean {
   const verb = CHANGE.source.replace(/^\\b/u, '').replace(/\\b$/u, '');
-  const clause = String.raw`(?:^|[.!?:;,]\s*|\b(?:please|can you|could you|would you|will you|and|then|now|also|go ahead and)\s+)`;
-  const object = String.raw`(?:\s+|\s+(?:[\w'’-]+\s+){0,5}?(?:to|from|for|off|out of)\s+)`;
-  return new RegExp(`${clause}${verb}${object}${escapeRe(name)}\\b`, 'iu').test(question);
+  const clause = String.raw`(?:^|[.!?:;,-]\s*|\b(?:please|can you|could you|would you|will you|you to|let's|let us|just|claude|and|then|now|also|go ahead and)\s+)`;
+  // Round 2 (D383): "Bump up Jake's…", "the level of Jake", "points on Jake", "Mira and Jake".
+  const object = String.raw`(?:\s+up)?(?:\s+|\s+(?:[\w'’-]+\s+){0,5}?(?:to|from|for|off|of|on|and|out of)\s+)`;
+  return new RegExp(`${clause}${verb}${object}${escapeRe(name)}\\b`, 'imu').test(question);
 }
 
 const escapeRe = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/gu, '\\$&');

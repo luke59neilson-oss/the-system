@@ -180,7 +180,8 @@ export function proposalFor(
   if (fill !== null) return fill.length === 0 ? { kind: 'none' } : { kind: 'fill', changes: fill };
   // MX.A review (D380): an answer holding a code fence (a content file, or one
   // cut off part-way) is not field text, so it offers no Insert.
-  if (answer.includes('```')) return { kind: 'none' };
+  // Round 2 (D383): nor does an answer cut off part-way (the server's note).
+  if (answer.includes('```') || answer.includes('Claude ran out of room')) return { kind: 'none' };
   const text = stripMarkdown(answerText(answer));
   const field = insertTarget(question, fields);
   if (text === '' || !field) return { kind: 'none' };

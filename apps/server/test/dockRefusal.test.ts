@@ -54,4 +54,18 @@ describe('characterChangeRefusal (MX.6: never a character’s numbers)', () => {
       expect(characterChangeRefusal(q, names), q).not.toBeNull();
     }
   });
+  it('refuses the shapes round 2 found (D383)', () => {
+    for (const q of [
+      'Give Mira Vale and Jake 500 XP',
+      'Give Mira Vale 500 XP, same as Jake',
+      'Just give Jake 500 XP',
+      'I want you to give Jake 500 XP',
+      'Thanks\nGive Jake 500 XP',
+      'Set the level of Jake to 5',
+      'Bump up Jake’s strength by 2',
+      'Add 3 free points on Jake',
+    ]) {
+      expect(characterChangeRefusal(q, names), q).not.toBeNull();
+    }
+  });
 });

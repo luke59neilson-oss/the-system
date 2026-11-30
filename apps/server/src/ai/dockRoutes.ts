@@ -15,7 +15,7 @@ import {
   type CampaignState,
   type ChangeLogCache,
 } from '@the-system/engine';
-import { GENERATE_MAX_TOKENS } from './generate';
+import { GENERATE_MAX_TOKENS, GENERATE_TIMEOUT_MS } from './generate';
 import { z } from 'zod';
 import { AiError, SpendCounter, costOf, counted, type AiClient, type AiRequest } from './client';
 import {
@@ -218,6 +218,8 @@ export function buildDockRequest(
       },
     ],
     maxTokens: DOCK_MAX_TOKENS,
+    // Round 2 (D383): a 4,000-token answer needs the generation's longer timeout.
+    timeoutMs: GENERATE_TIMEOUT_MS,
   };
 }
 
