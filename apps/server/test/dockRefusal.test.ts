@@ -17,4 +17,13 @@ describe('characterChangeRefusal (MX.6: never a character’s numbers)', () => {
     expect(characterChangeRefusal('Give Jake a nickname', names)).toBeNull();
     expect(characterChangeRefusal('anything', [''])).toBeNull();
   });
+  it('lets requests for new records naming a character through (review round 1)', () => {
+    expect(characterChangeRefusal('Add a skill for Jake that boosts his health', names)).toBeNull();
+    expect(characterChangeRefusal('Give Jake a level 5 item', names)).toBeNull();
+    expect(characterChangeRefusal('Remove the gold from Jake’s quest reward', names)).toBeNull();
+    expect(
+      characterChangeRefusal('Write a backstory where Jake’s strength fails him', names),
+    ).toBeNull();
+    expect(characterChangeRefusal('Set Jake’s XP to 900', names)).not.toBeNull();
+  });
 });

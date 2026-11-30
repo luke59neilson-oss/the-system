@@ -8,7 +8,12 @@ import {
   type Campaign,
   type CommandContext,
 } from '@the-system/engine';
-import { createDraftFrom, draftSummary, REFUSED_SECTIONS } from '../src/gm/dockCreateModel';
+import {
+  createDraftFrom,
+  draftSummary,
+  REFUSED_SECTIONS,
+  UNKNOWN_SECTION_REASON,
+} from '../src/gm/dockCreateModel';
 
 const fence = (o: unknown) => 'Here they are.\n\n```json\n' + JSON.stringify(o) + '\n```\n';
 
@@ -143,6 +148,20 @@ describe('createDraftFrom (MX.6, D369)', () => {
     expect(kept.skillOffers).toBeUndefined();
     expect(kept.evolutions).toBeUndefined();
     expect(d.counts).toHaveLength(2);
+  });
+
+  it('keeps only known create sections: anything else is left out with a reason (D372)', () => {
+    const d = createDraftFrom(
+      fence({ ...bandits, characters: [{ name: 'Jake', xp: 900 }], hunger: { enabled: true } }),
+    )!;
+    const kept = JSON.parse(d.text) as Record<string, unknown>;
+    expect(kept.characters).toBeUndefined();
+    expect(kept.hunger).toBeUndefined();
+    expect(kept.format).toBeDefined();
+    expect(d.refused).toEqual([
+      UNKNOWN_SECTION_REASON('characters'),
+      UNKNOWN_SECTION_REASON('hunger'),
+    ]);
   });
 
   it('ignores a Fill block, other json and broken json', () => {

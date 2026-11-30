@@ -25,6 +25,13 @@ export const CREATE_SECTIONS = [
   'ideas',
 ] as const;
 
+/** Header keys of a content file that create nothing (kept as is). */
+export const HEADER_KEYS = ['format', 'version', 'title', 'notes'] as const;
+
+/** Reason shown for any section the dock does not know creates only records. */
+export const UNKNOWN_SECTION_REASON = (key: string): string =>
+  `“${key}” is not a section the dock creates, so it was left out.`;
+
 /** Sections the dock refuses, with the reason the GM sees. */
 export const REFUSED_SECTIONS: Readonly<Record<string, string>> = {
   skillOffers:
@@ -64,14 +71,22 @@ export function createDraftFrom(answer: string): CreateDraft | null {
     const kept: Record<string, unknown> = {};
     const counts: { section: string; count: number }[] = [];
     for (const [key, value] of Object.entries(file)) {
-      const reason = REFUSED_SECTIONS[key];
-      if (reason !== undefined) {
-        if (Array.isArray(value) && value.length > 0) refused.push(reason);
+      // An allowlist (MX.6 review, D372): only the header and the sections
+      // known to create records pass, so a future section that acts on a
+      // character is left out until it is added here on purpose.
+      if ((HEADER_KEYS as readonly string[]).includes(key)) {
+        kept[key] = value;
+        continue;
+      }
+      if (!(CREATE_SECTIONS as readonly string[]).includes(key)) {
+        const reason = REFUSED_SECTIONS[key] ?? UNKNOWN_SECTION_REASON(key);
+        const empty = Array.isArray(value) && value.length === 0;
+        if (!empty) refused.push(reason);
         continue;
       }
       kept[key] = value;
-      if ((CREATE_SECTIONS as readonly string[]).includes(key) && Array.isArray(value)) {
-        if (value.length > 0) counts.push({ section: key, count: value.length });
+      if (Array.isArray(value) && value.length > 0) {
+        counts.push({ section: key, count: value.length });
       }
     }
     return { text: JSON.stringify(kept, null, 2), counts, refused };
