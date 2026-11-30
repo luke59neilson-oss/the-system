@@ -38,11 +38,11 @@ function campaignStore() {
 /** A client that streams its answer in two pieces; fails while `fail` is set. */
 function client() {
   const seen: AiRequest[] = [];
-  const state = { fail: false };
+  const state = { failing: false };
   const c: AiClient = {
     complete(request) {
       seen.push(request);
-      if (state.fail) return Promise.reject(new AiError('Network trouble', 'network'));
+      if (state.failing) return Promise.reject(new AiError('Network trouble', 'network'));
       request.onText?.('Rook, ');
       request.onText?.('Fen and Ash');
       return Promise.resolve({
@@ -131,7 +131,7 @@ describe('dock chat threads (MX.4)', () => {
     const { app, ai } = setup();
     const id = (await app.inject({ method: 'POST', url: '/api/gm/ai/dock/threads' })).json().thread
       .id as string;
-    ai.state.fail = true;
+    ai.state.failing = true;
     const ev = events(
       (
         await app.inject({
@@ -149,7 +149,7 @@ describe('dock chat threads (MX.4)', () => {
     expect(t.messages).toEqual([]);
     expect(t.title).toBe('New chat');
     // Retry: the same question again, now answered.
-    ai.state.fail = false;
+    ai.state.failing = false;
     const again = events(
       (
         await app.inject({
