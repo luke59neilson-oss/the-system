@@ -1698,7 +1698,7 @@ DESIGN §11a. After MW.
   one does; index mode above the budget, with lookup returning the full
   record; transcript search bounded; the cache marker sits on the context
   block); fixtures only.
-- [ ] **MX.4 Chat.** Streaming answers; per-campaign threads (New chat,
+- [x] **MX.4 Chat.** Streaming answers; per-campaign threads (New chat,
   list, rename, delete); the dock's model setting; errors shown with Retry.
   *Accept:* unit tests of the thread store; e2e with the fake model: ask,
   watch it stream, start a new chat, restart the app and the threads are

@@ -68,13 +68,13 @@ test('dock chat: streamed answers, threads, Retry, kept across a restart', async
   await expect(thread.locator('option:checked')).toHaveText(`Name three bandits ${SECRET} (1)`);
   await gm.screenshot({ path: path.join(shots, 'chat-answer-1366x768.png') });
 
-  // D363: stop an answer part-way (Esc closes the dock): the question and
-  // what came in are kept, marked stopped.
+  // D363: Stop an answer part-way: the question and what came in are kept,
+  // marked stopped (in the dock at once, and on the server).
   await dock.getByTestId('claude-dock-message').fill('Stop me part-way');
   await dock.getByRole('button', { name: 'Ask', exact: true }).click();
   await expect(streaming).toBeVisible();
-  await gm.keyboard.press('Escape');
-  await expect(dock).toBeHidden();
+  await dock.getByRole('button', { name: 'Stop', exact: true }).click();
+  await expect(dock.getByText('Stopped before the end.')).toBeVisible();
   await expect
     .poll(async () => {
       const r = await gm.request.get(`${server!.url}/api/gm/ai/dock/threads`, {
@@ -83,6 +83,9 @@ test('dock chat: streamed answers, threads, Retry, kept across a restart', async
       return ((await r.json()) as { threads: { messages: number }[] }).threads[0]?.messages;
     })
     .toBe(4);
+  // Closing and opening the dock shows it from the server.
+  await gm.keyboard.press('Escape');
+  await expect(dock).toBeHidden();
   await gm.getByTestId('claude-dock-tab').click();
   await expect(thread.locator('option:checked')).toHaveText(`Name three bandits ${SECRET} (2)`);
   await expect(dock.getByText('Stop me part-way')).toBeVisible();

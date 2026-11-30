@@ -8,6 +8,7 @@ import {
   foldChat,
   newExchangeId,
   parseStreamLine,
+  stopChat,
   threadLabel,
   type ChatEvent,
   type ChatView,
@@ -220,6 +221,14 @@ export function DockChat({ gmKey, context }: { gmKey: string; context: PageConte
     }
   };
 
+  // D363: stop the answer; the server keeps what came in, marked stopped.
+  const stop = () => {
+    abort.current?.abort();
+    abort.current = null;
+    setView(stopChat);
+    window.setTimeout(() => void loadList().catch(() => undefined), 300);
+  };
+
   const rename = async (title: string) => {
     if (current === null) return;
     try {
@@ -346,7 +355,11 @@ export function DockChat({ gmKey, context }: { gmKey: string; context: PageConte
             >
               {m.role === 'assistant' ? displayAnswer(m.text) : m.text}
             </p>
-            {m.stopped && <p className="muted claude-dock-stopped">Stopped before the end.</p>}
+            {m.stopped && (
+              <p className="muted claude-dock-stopped">
+                {m.text === '' ? 'Stopped before any answer came.' : 'Stopped before the end.'}
+              </p>
+            )}
             {m.role === 'assistant' &&
               i === lastAnswer &&
               view.pending === null &&
@@ -375,9 +388,14 @@ export function DockChat({ gmKey, context }: { gmKey: string; context: PageConte
               </p>
             )}
             {view.pending.error === null ? (
-              <p className="muted" role="status">
-                Claude is writing…
-              </p>
+              <div className="claude-dock-writing">
+                <p className="muted" role="status">
+                  Claude is writing…
+                </p>
+                <button type="button" onClick={stop}>
+                  Stop
+                </button>
+              </div>
             ) : (
               <div className="err" role="alert" data-testid="claude-dock-error">
                 <p>{view.pending.error}</p>

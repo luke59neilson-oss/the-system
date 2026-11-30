@@ -181,4 +181,16 @@ describe('exchange ids and stopped answers (D363)', () => {
     expect(Array.from(titleFrom(long))).toHaveLength(80);
     expect(titleFrom(long).endsWith('😀…')).toBe(true);
   });
+
+  it('an empty stopped answer goes to the model as words, and rename cuts by code point', () => {
+    let f = newThread({ threads: [] }, 't', 'a');
+    f = appendExchange(f, 't', 'Q', { text: '', stopped: true }, 'b')!;
+    expect(historyOf(f.threads[0]!)).toEqual([
+      { role: 'user', content: 'Q' },
+      { role: 'assistant', content: '(stopped before answering)' },
+    ]);
+    const renamed = renameThread(f, 't', '😀'.repeat(90))!;
+    expect(Array.from(renamed.threads[0]!.title)).toHaveLength(THREAD_TITLE_MAX);
+    expect(renamed.threads[0]!.title.endsWith('😀')).toBe(true);
+  });
 });

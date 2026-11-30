@@ -349,6 +349,20 @@ describe('dock chat: one answer at a time, Retry, stopped answers (D363)', () =>
     expect(ai.seen).toHaveLength(1);
   });
 
+  it('a missing chat is refused before it stops the running answer', async () => {
+    const { app, state } = slowSetup();
+    const id = (await app.inject({ method: 'POST', url: '/api/gm/ai/dock/threads' })).json().thread
+      .id as string;
+    const first = ask(app, id, 'Keep going', 'x-k');
+    await until(() => state.started === 1);
+    expect((await ask(app, 'nope', 'Other', 'x-n')).statusCode).toBe(404);
+    expect(state.started).toBe(1);
+    state.hang = false;
+    // Still running: only a real question stops it.
+    await ask(app, id, 'Next', 'x-m');
+    expect(events((await first).body).at(-1)).toMatchObject({ type: 'error' });
+  });
+
   it('refuses an exchange id outside letters, digits and dashes', async () => {
     const { app } = setup();
     const res = await app.inject({
@@ -403,7 +417,7 @@ describe('dock chat: one answer at a time, Retry, stopped answers (D363)', () =>
     ]);
   });
 
-  it('nothing streamed before the stop keeps nothing', async () => {
+  it('a stop before any text keeps the question, marked stopped (index mode answers whole)', async () => {
     const { app, state } = slowSetup();
     const id = (await app.inject({ method: 'POST', url: '/api/gm/ai/dock/threads' })).json().thread
       .id as string;
@@ -414,6 +428,11 @@ describe('dock chat: one answer at a time, Retry, stopped answers (D363)', () =>
     state.silent = false;
     await ask(app, id, 'Loud', 'x-f');
     expect(events((await first).body).at(-1)).toMatchObject({ type: 'error' });
-    expect((await messagesOf(app, id)).map((m) => m.text)).toEqual(['Loud', 'Rook and Fen']);
+    expect((await messagesOf(app, id)).map((m) => [m.text, m.stopped ?? false])).toEqual([
+      ['Quiet', false],
+      ['', true],
+      ['Loud', false],
+      ['Rook and Fen', false],
+    ]);
   });
 });

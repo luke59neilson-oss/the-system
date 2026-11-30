@@ -440,11 +440,38 @@ export function registerDockRoutes(
     const { page, message, thread: threadId, stream, exchange } = parsed.data;
     const c = campaign();
     if (threadId !== undefined && !c) return reply.code(404).send({ error: 'No campaign open' });
+    // A bad or deleted chat is refused before it stops the running answer.
+    if (threadId !== undefined && c) {
+      try {
+        if (!threadsOf(c.store).get(threadId))
+          return reply.code(404).send({ error: 'No such chat' });
+      } catch (e) {
+        return reply
+          .code(500)
+          .send({ error: e instanceof Error ? e.message : 'Could not read the chats' });
+      }
+    }
+    // The GM closed the dock or the connection dropped (also while this one
+    // waits for the answer it replaces): stop paying for it (D363).
+    let gone = false;
+    let stopMine: (() => void) | null = null;
+    reply.raw.once('close', () => {
+      gone = true;
+      stopMine?.();
+    });
     const slot = await claim(c?.store ?? NO_CAMPAIGN);
     if (!slot)
       return reply
         .code(409)
         .send({ error: 'Claude is still finishing the last answer: try again in a moment' });
+    if (gone) {
+      slot.release();
+      return reply;
+    }
+    let finishedAll = false;
+    stopMine = () => {
+      if (!finishedAll) slot.stop.abort();
+    };
     let handedOff = false;
     try {
       // MX.4: the thread is read before anything is paid for (and after the
@@ -543,12 +570,7 @@ export function registerDockRoutes(
       const send = (event: Record<string, unknown>) => {
         if (!out.writableEnded) out.write(JSON.stringify(event) + '\n');
       };
-      let finished = false;
       let streamed = '';
-      // The GM closed the dock or asked again: stop paying for this one.
-      reply.raw.on('close', () => {
-        if (!finished) slot.stop.abort();
-      });
       void reply
         .code(200)
         .header('content-type', 'application/x-ndjson; charset=utf-8')
@@ -574,10 +596,12 @@ export function registerDockRoutes(
             ...keep(answer.text, cost),
           });
         } catch (e) {
-          // D363: stopped part-way (the GM moved on, or the connection
-          // dropped): keep the question and what came in, marked stopped.
-          // A Retry under the same exchange id asks again and replaces it.
-          if (slot.stop.signal.aborted && streamed.trim() !== '') keep(streamed, undefined, true);
+          // D363: stopped part-way (the GM pressed Stop or moved on, or the
+          // connection dropped): keep the question and what came in, marked
+          // stopped, even when nothing had come in yet (an index-mode answer
+          // arrives whole at the end, but its rounds were paid for). A
+          // Retry under the same exchange id asks again and replaces it.
+          if (slot.stop.signal.aborted) keep(streamed, undefined, true);
           send({
             type: 'error',
             error: failure(e),
@@ -585,14 +609,17 @@ export function registerDockRoutes(
             status: options.status(),
           });
         } finally {
-          finished = true;
+          finishedAll = true;
           out.end();
           slot.release();
         }
       })();
       return reply;
     } finally {
-      if (!handedOff) slot.release();
+      if (!handedOff) {
+        finishedAll = true;
+        slot.release();
+      }
     }
   });
 }
