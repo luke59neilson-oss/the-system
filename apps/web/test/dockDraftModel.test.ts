@@ -6,7 +6,9 @@ import {
   insertTarget,
   matchField,
   parseFill,
+  placeOf,
   proposalFor,
+  undoPlan,
   undoValues,
   type DraftField,
 } from '../src/gm/dockDraftModel';
@@ -153,5 +155,26 @@ describe('the registry lets the dock write into the current form only (MX.5)', (
     });
     expect(reg.current().writable).toBeUndefined();
     expect(describeContext(reg.current())).not.toContain('Claude can fill');
+  });
+});
+
+describe('placeOf and undoPlan (D366)', () => {
+  const archer = { formId: 'origin-class', record: { kind: 'Class', id: 'archer' } };
+  const caster = { formId: 'origin-class', record: { kind: 'Class', id: 'caster' } };
+  it('tells records on the same form apart, and a new draft from a saved one', () => {
+    expect(placeOf(archer)).not.toBe(placeOf(caster));
+    expect(placeOf({ formId: 'origin-class', record: { kind: 'Class', id: null } })).not.toBe(
+      placeOf(archer),
+    );
+    expect(placeOf({ ...archer })).toBe(placeOf(archer));
+    expect(placeOf({})).toBe('||');
+  });
+  it('undoes only on the record the values went into', () => {
+    expect(undoPlan(placeOf(archer), placeOf(archer))).toEqual({ kind: 'undo' });
+    expect(undoPlan(placeOf(archer), placeOf(caster))).toEqual({
+      kind: 'elsewhere',
+      note: 'Open that form again to undo',
+    });
+    expect(undoPlan(placeOf(archer), placeOf({}))).toMatchObject({ kind: 'elsewhere' });
   });
 });

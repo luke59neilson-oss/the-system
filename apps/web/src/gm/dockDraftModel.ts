@@ -154,3 +154,28 @@ export function undoValues(
   }
   return { values, skipped };
 }
+
+/**
+ * Where an answer was asked (D366): the form plus the record kind and id.
+ * An answer offers Insert or Fill only while this stays the same.
+ */
+export function placeOf(c: {
+  readonly formId?: string | null;
+  readonly record?: { readonly kind: string; readonly id: string | null } | null;
+}): string {
+  return `${c.formId ?? ''}|${c.record?.kind ?? ''}|${c.record?.id ?? ''}`;
+}
+
+/**
+ * What Undo does now (D366): put the values back while the GM is on the
+ * form and record they went into; otherwise keep the undo for later and say
+ * how to use it.
+ */
+export function undoPlan(
+  donePlace: string,
+  here: string,
+): { readonly kind: 'undo' } | { readonly kind: 'elsewhere'; readonly note: string } {
+  return donePlace === here
+    ? { kind: 'undo' }
+    : { kind: 'elsewhere', note: 'Open that form again to undo' };
+}

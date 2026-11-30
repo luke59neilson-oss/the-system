@@ -3,7 +3,9 @@ import {
   applied,
   inserted,
   isLong,
+  placeOf,
   proposalFor,
+  undoPlan,
   undoValues,
   type DraftField,
 } from './dockDraftModel';
@@ -18,6 +20,7 @@ import { useContextWriter } from './PageContextReport';
 
 interface Done {
   readonly formId: string;
+  readonly place: string;
   readonly wrote: Readonly<Record<string, string>>;
   readonly before: Readonly<Record<string, string>>;
   readonly text: string;
@@ -48,10 +51,9 @@ export function DockDraft({
   const [note, setNote] = useState<string | null>(null);
   // MX.5 review round 1 (D366): the answer belongs to the form and record it
   // was asked about; if the GM has moved to another, it offers nothing there.
-  const where = (c: PageContext) =>
-    `${c.formId ?? ''}|${c.record?.kind ?? ''}|${c.record?.id ?? ''}`;
-  const [askedAbout] = useState(() => where(context));
-  const moved = where(context) !== askedAbout;
+  const here = placeOf(context);
+  const [askedAbout] = useState(here);
+  const moved = here !== askedAbout;
 
   const formId = context.formId ?? null;
   const put = (values: Record<string, string>, text: string) => {
@@ -63,12 +65,13 @@ export function DockDraft({
       Object.keys(values).map((k) => [k, fields.find((f) => f.key === k)?.value ?? '']),
     );
     setNote(null);
-    setDone({ formId, wrote: values, before, text });
+    setDone({ formId, place: here, wrote: values, before, text });
   };
   const undo = () => {
     if (!done) return;
-    if (moved || context.formId !== done.formId) {
-      setNote('Open that form again to undo');
+    const plan = undoPlan(done.place, here);
+    if (plan.kind === 'elsewhere') {
+      setNote(plan.note);
       return;
     }
     const { values, skipped } = undoValues(done.wrote, done.before, fields);
@@ -169,27 +172,31 @@ export function DockDraft({
               />
               {c.label}
             </label>
-            <p className="claude-dock-before">
+            <p className="claude-dock-before" title={c.before}>
               <span className="muted">Before:</span> {c.before === '' ? '(blank)' : c.before}
             </p>
-            <p className="claude-dock-after">
+            <p className="claude-dock-after" title={c.after}>
               <span className="muted">After:</span> {c.after === '' ? '(blank)' : c.after}
             </p>
           </li>
         ))}
       </ul>
-      <button
-        type="button"
-        disabled={count === 0}
-        onClick={() => put(values, `Applied ${count} ${count === 1 ? 'field' : 'fields'}.`)}
-      >
-        Apply {count} {count === 1 ? 'field' : 'fields'}
-      </button>
-      {note && (
-        <p className="err" role="alert">
-          {note}
-        </p>
-      )}
+      {/* MX.5 review round 1 (M3): Apply stays pinned at the bottom of the
+          dock's log while any of the list is on screen. */}
+      <div className="claude-dock-fill-actions">
+        <button
+          type="button"
+          disabled={count === 0}
+          onClick={() => put(values, `Applied ${count} ${count === 1 ? 'field' : 'fields'}.`)}
+        >
+          Apply {count} {count === 1 ? 'field' : 'fields'}
+        </button>
+        {note && (
+          <p className="err" role="alert">
+            {note}
+          </p>
+        )}
+      </div>
     </div>
   );
 }

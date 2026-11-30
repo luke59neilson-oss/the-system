@@ -101,9 +101,14 @@ test('Insert into a field and Fill a form, with Undo; Save stays the GM’s', as
   );
   // Untick the GM notes: Apply leaves that field alone.
   await changes.getByLabel('GM notes').uncheck();
+  // Review round 1 (M3): with the list scrolled to its top, Apply is still
+  // on screen (pinned under the list), so nothing here scrolls it into view.
   await dock.getByText('Fill this form').evaluate((el) => el.scrollIntoView({ block: 'start' }));
+  const apply = dock.getByRole('button', { name: 'Apply 4 fields' });
+  await expect(apply).toBeInViewport({ ratio: 1 });
+  await expect(dock.getByText('Fill this form')).toBeInViewport();
   await gm.screenshot({ path: path.join(shots, 'fill-before-after-1366x768.png') });
-  await dock.getByRole('button', { name: 'Apply 4 fields' }).click();
+  await apply.click();
   await expect(form.getByLabel('Name (GM only)')).toHaveValue('Marrow Fen');
   await expect(form.getByLabel('Label players see (blank: the name)')).toHaveValue('Hooded bandit');
   await expect(form.getByLabel('Level')).toHaveValue('7');
@@ -131,5 +136,65 @@ test('Insert into a field and Fill a form, with Undo; Save stays the GM’s', as
   const all = seen.join('\n') + (await phone.content());
   expect(all).not.toContain('Owes the ferryman');
   expect(all).not.toContain('Reef archers who loose');
+  expect(errors).toEqual([]);
+});
+
+test('An answer stays with its record: no offer on another, Undo there says so (D366)', async ({
+  browser,
+}) => {
+  test.setTimeout(120_000);
+  server = await startBuiltServer({ GM_KEY, THE_SYSTEM_E2E_FAKE_AI: '1' });
+  const gm = await browser.newPage({ viewport: { width: 1366, height: 768 } });
+  const errors: string[] = [];
+  gm.on('pageerror', (e) => errors.push(e.message));
+  await gm.goto(`${server.url}/gm#key=${GM_KEY}`);
+  await gm.getByLabel('Campaign name').fill('Reefhold');
+  await gm.getByRole('button', { name: 'Create campaign' }).click();
+  await expect(gm.getByTestId('connection')).toHaveText('Connected');
+  const saved = await gm.request.put(`${server.url}/api/gm/ai/key`, {
+    headers: { 'x-gm-key': GM_KEY },
+    data: { key: AI_KEY },
+  });
+  expect(saved.ok()).toBe(true);
+
+  const lib = gm.locator('section[aria-labelledby="origin-library"]');
+  await openWindow(gm, 'origin-library');
+  const classes = lib.getByRole('list', { name: 'Library classes' });
+  const description = lib.getByLabel('Description (GM only for now)');
+  await classes.getByRole('button', { name: /\[Archer\]/ }).click();
+  await expect(lib.getByRole('heading', { name: 'Edit [Archer]' })).toBeVisible();
+  const archerBefore = await description.inputValue();
+  await gm.getByTestId('claude-dock-tab').click();
+  const dock = gm.getByTestId('claude-dock');
+  await dock.getByTestId('claude-dock-message').fill('DESCRIBE this class for the reef');
+  await dock.getByRole('button', { name: 'Ask', exact: true }).click();
+  await expect(dock.getByTestId('claude-dock-answer')).toHaveText(DRAFT);
+  const insert = dock.getByRole('button', { name: 'Insert into Description' });
+  await expect(insert).toBeVisible();
+
+  // Another class: the Archer answer offers nothing there.
+  await classes.getByRole('button', { name: /\[Caster\]/ }).click();
+  await expect(lib.getByRole('heading', { name: 'Edit [Caster]' })).toBeVisible();
+  const casterBefore = await description.inputValue();
+  await expect(dock.getByTestId('claude-dock-draft-moved')).toBeVisible();
+  await expect(insert).toHaveCount(0);
+
+  // Back on Archer: Insert is offered again and goes into Archer.
+  await classes.getByRole('button', { name: /\[Archer\]/ }).click();
+  await expect(lib.getByRole('heading', { name: 'Edit [Archer]' })).toBeVisible();
+  await insert.click();
+  await expect(description).toHaveValue(DRAFT);
+
+  // Undo while on Caster: nothing changes there, the undo is kept and says so.
+  // (Leaving Archer with unsaved changes takes a second click to discard.)
+  await classes.getByRole('button', { name: /\[Caster\]/ }).click();
+  await expect(lib.getByRole('alert')).toContainText('unsaved changes');
+  await classes.getByRole('button', { name: /\[Caster\]/ }).click();
+  await expect(lib.getByRole('heading', { name: 'Edit [Caster]' })).toBeVisible();
+  await dock.getByRole('button', { name: 'Undo', exact: true }).click();
+  await expect(dock.getByRole('alert')).toHaveText('Open that form again to undo');
+  await expect(description).toHaveValue(casterBefore);
+  expect(casterBefore).not.toBe(DRAFT);
+  expect(archerBefore).not.toBe(DRAFT);
   expect(errors).toEqual([]);
 });
