@@ -1,5 +1,13 @@
 import { describe, expect, it } from 'vitest';
-import { parseContentFile } from '@the-system/engine';
+import {
+  DEFAULT_RULES,
+  emptyCampaign,
+  execute,
+  parseContentFile,
+  previewContent,
+  type Campaign,
+  type CommandContext,
+} from '@the-system/engine';
 import { createDraftFrom, draftSummary, REFUSED_SECTIONS } from '../src/gm/dockCreateModel';
 
 const fence = (o: unknown) => 'Here they are.\n\n```json\n' + JSON.stringify(o) + '\n```\n';
@@ -18,6 +26,36 @@ const bandits = {
   gmNotes: [{ title: 'The crossing', body: 'They toll the ferry.' }],
 };
 
+const everyKind = {
+  format: 'the-system/content',
+  version: 1,
+  skills: [{ name: 'Tidecall', rarity: 'common', description: 'Calls the tide.' }],
+  items: [{ name: 'Reef Knife', rarity: 'common', description: 'Coral-edged.' }],
+  titles: [
+    { name: 'Reefborn', text: 'Born to the reef.', bonuses: [{ stat: 'agility', percent: 2 }] },
+  ],
+  bestiary: [{ name: 'Reef eel', tiers: [{ minRarity: 'common', text: '[Reef Eel]' }] }],
+  quests: [{ title: 'The drowned bell', text: 'Find the bell.' }],
+  regions: [{ name: 'Saltreach', notes: 'Tidal flats.' }],
+  shops: [{ name: 'Brine & Barter', wares: [{ item: 'Reef Knife', price: 12 }] }],
+  gmNotes: [{ title: 'Bell', body: 'It rings for the dead.' }],
+};
+
+const ctx: CommandContext = {
+  actor: { role: 'gm' },
+  sessionId: null,
+  now: () => '2026-11-30T03:00:00.000Z',
+  newId: (() => {
+    let n = 0;
+    return () => `mx6-${++n}`;
+  })(),
+};
+function campaign(): Campaign {
+  const r = execute(emptyCampaign(), { type: 'campaign.create', name: 'Reef', rules: DEFAULT_RULES }, ctx);
+  if (!r.ok) throw new Error(r.error);
+  return r.campaign;
+}
+
 describe('createDraftFrom (MX.6, D369)', () => {
   it('finds a content-format block and counts what it creates', () => {
     const d = createDraftFrom(fence(bandits));
@@ -33,20 +71,7 @@ describe('createDraftFrom (MX.6, D369)', () => {
   });
 
   it('each kind it keeps passes the content-format check', () => {
-    const all = {
-      format: 'the-system/content',
-      version: 1,
-      skills: [{ name: 'Tidecall', rarity: 'common', description: 'Calls the tide.' }],
-      items: [{ name: 'Reef Knife', rarity: 'common', description: 'Coral-edged.' }],
-      titles: [
-        { name: 'Reefborn', text: 'Born to the reef.', bonuses: [{ stat: 'agility', percent: 2 }] },
-      ],
-      bestiary: [{ name: 'Reef eel', tiers: [{ minRarity: 'common', text: '[Reef Eel]' }] }],
-      quests: [{ title: 'The drowned bell', text: 'Find the bell.' }],
-      regions: [{ name: 'Saltreach', notes: 'Tidal flats.' }],
-      shops: [{ name: 'Brine & Barter', wares: [{ item: 'Reef Knife', price: 12 }] }],
-      gmNotes: [{ title: 'Bell', body: 'It rings for the dead.' }],
-    };
+    const all = everyKind;
     const d = createDraftFrom(fence(all))!;
     const parsed = parseContentFile(d.text);
     if (!parsed.ok) throw new Error(JSON.stringify(parsed.errors));
@@ -63,6 +88,32 @@ describe('createDraftFrom (MX.6, D369)', () => {
     expect(draftSummary(d.counts)).toBe(
       '1 skill, 1 item, 1 title, 1 bestiary entry, 1 quest, 1 place, 1 shop and 1 GM note',
     );
+  });
+
+  it('each kind it keeps previews on a campaign with no errors (the importer takes it)', () => {
+    const d = createDraftFrom(fence(everyKind))!;
+    const p = previewContent(campaign(), d.text, ctx);
+    if (!p.ok) throw new Error(JSON.stringify(p.errors));
+    expect(p.errors).toEqual([]);
+    // Every kept section reaches the importer, and each entry would apply.
+    expect(p.entries.map((e) => e.error)).toEqual(Array(8).fill(null));
+    expect(p.entries.map((e) => e.path).sort()).toEqual(
+      ['bestiary', 'gmNotes', 'items', 'quests', 'regions', 'shops', 'skills', 'titles'].map(
+        (s) => `${s}[0]`,
+      ),
+    );
+  });
+
+  it('a rule-breaking draft is flagged in the preview, so it cannot be ticked until fixed', () => {
+    const broken = {
+      ...bandits,
+      bestiary: [...bandits.bestiary, { ...bandits.bestiary[0]!, name: 'Grey Kell', grade: 'Z' }],
+    };
+    const p = previewContent(campaign(), createDraftFrom(fence(broken))!.text, ctx);
+    if (!p.ok) throw new Error(JSON.stringify(p.errors));
+    const errors = p.entries.map((e) => e.error);
+    expect(errors.slice(0, 3)).toEqual([null, null, null]);
+    expect(errors[3]).toMatch(/grade/i);
   });
 
   it('takes out skill offers and evolutions with the reason: they act on a character', () => {
