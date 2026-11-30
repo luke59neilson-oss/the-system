@@ -12,6 +12,7 @@ import { z } from 'zod';
 import { AiError, SpendCounter, costOf, counted, type AiClient, type AiRequest } from './client';
 import {
   buildCampaignContext,
+  capToolText,
   DOCK_CONTEXT_SETTINGS,
   DOCK_TOOLS,
   lookupRecord,
@@ -118,7 +119,9 @@ export function dockTools(
         const found = lookupRecord(ctx.entries, query);
         return found.length === 0
           ? `No record matches "${query}".`
-          : found.map((e) => `## ${e.kind}: ${e.name} [${e.id}]\n${e.full}`).join('\n');
+          : capToolText(
+              found.map((e) => `## ${e.kind}: ${e.name} [${e.id}]\n${e.full}`).join('\n'),
+            );
       }
       if (name === 'search_transcript') {
         const hits = searchTranscript(transcript(), query);
@@ -211,10 +214,10 @@ export function registerDockRoutes(
     page?: string,
   ): CampaignContext => {
     // The open record, for index mode: the page block's "Record: <kind> id <id>" line.
-    const id = page === undefined ? undefined : /^Record: .+ id (\S+)$/mu.exec(page)?.[1];
+    const m = page === undefined ? null : /^Record: (.+) id (\S+)$/mu.exec(page);
     return buildCampaignContext(c.state, {
       voice: page === undefined ? '' : readVoice(c.store),
-      open: id ? { id } : null,
+      open: m ? { kind: m[1]!, id: m[2]! } : null,
       settings: options.settings ?? DOCK_CONTEXT_SETTINGS,
       extras: gatherExtras(c.store, c.state, changeLogOf(c.store)),
     });

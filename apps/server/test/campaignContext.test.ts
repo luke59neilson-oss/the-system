@@ -2,6 +2,8 @@ import { describe, expect, it } from 'vitest';
 import { DEFAULT_RULES, emptyCampaign, execute, type CampaignState } from '@the-system/engine';
 import {
   buildCampaignContext,
+  capToolText,
+  findOpen,
   contextEntries,
   DOCK_CONTEXT_SETTINGS,
   lookupRecord,
@@ -256,5 +258,35 @@ describe('sessions and the change history in the context (MX.3, D357)', () => {
     expect(history.full).toContain('change 4 (undone)');
     expect(history.full).toContain('The newest 2 of 5 changes');
     expect(contextEntries(base()).some((e) => e.kind === 'Change history')).toBe(false);
+  });
+});
+
+describe('the open record and tool-result caps (MX.3 review, D360)', () => {
+  const entries = [
+    { kind: 'Class', id: 'ranger', name: 'Ranger', full: '{"class":true}' },
+    { kind: 'Skill', id: 'ranger', name: 'Ranger', full: '{"skill":true}' },
+    { kind: 'Bestiary entry', id: 'bob', name: 'Bob', full: '{}' },
+    { kind: 'Item', id: 'sword', name: 'Sword', full: '{}' },
+  ];
+  it('matches the open record by kind and id when ids repeat across libraries', () => {
+    expect(findOpen(entries, { kind: 'Skill', id: 'ranger' })?.full).toBe('{"skill":true}');
+    expect(findOpen(entries, { kind: 'Class', id: 'ranger' })?.full).toBe('{"class":true}');
+  });
+  it('sends no record when only a repeated id matches', () => {
+    expect(findOpen(entries, { kind: 'Title', id: 'ranger' })).toBeUndefined();
+  });
+  it('maps the page kind NPC to a bestiary entry and accepts a unique id', () => {
+    expect(findOpen(entries, { kind: 'NPC', id: 'bob' })?.id).toBe('bob');
+    expect(findOpen(entries, { kind: 'Weapon', id: 'sword' })?.id).toBe('sword');
+  });
+  it('cuts a long tool result with a note, and leaves a short one alone', () => {
+    expect(capToolText('abc', 10)).toBe('abc');
+    const cut = capToolText('x'.repeat(50), 10);
+    expect(cut.startsWith('x'.repeat(10))).toBe(true);
+    expect(cut).toContain('Cut at 10 characters');
+    expect(cut.length).toBeLessThan(120);
+  });
+  it('keeps the full-context budget near 100k tokens at ~3 characters a token', () => {
+    expect(DOCK_CONTEXT_SETTINGS.fullBudgetChars).toBeLessThanOrEqual(300_000);
   });
 });
