@@ -1804,7 +1804,7 @@ next item, blockers. -->
 - Tests: `npm run check` 2291 on main (727ff1e), 2299 on wip/MX.6; MX.4+MX.5 e2e green; full e2e on 727ff1e locally: 182 passed, 0 failed when the run closed (latency project not reached); CI full suite green on 727ff1e. Engine coverage not read (no engine change).
 - Open `wip/*` branches: `wip/MX.6`. Blockers: none.
 
-### Run · 2026-11-30 03:06–03:5x UTC (close-out at minute 45)
+### Run · 2026-11-30 03:06–03:52 UTC (close-out at minute 45, end minute 46)
 - Close-out at minute 45 (build to 44; round-2 fix committed at 44).
 - Preflight: no `add_repo` tool; repo already at /home/claude/the-system (`npm run sync`, main at a81af5b). `npm ci` needed (fresh container). Lock pushed cleanly; vitest 5.1.2; reviewers haiku, sonnet, fable work (worktree; Agent blocks, so sweep C and the MX.6 build fork ran as one parallel batch). No new answers. CI on main green at 727ff1e. Hour 03: quality sweep C.
 - Sweep C (078fde0..1efc6c1, the dock): Rules · haiku 0/0/3, Tests · sonnet 0/0/8 (private-journal exclusion mutation caught by 4 tests), UX · fable 0 H / 4 M / 5 L. All 4 M confirmed by code trace → QF.77–QF.80; 16 Lows to the Backlog (6292022).
