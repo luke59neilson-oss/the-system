@@ -173,7 +173,11 @@ export function buildDockRequest(
       'When the GM asks you to fill in or revise the open form, write one short sentence and then ' +
       'one fenced json block {"fill": {"<field label>": "<new text>"}} using only the fields listed ' +
       'under "Fields Claude can fill", leaving out fields you would not change. When the GM asks ' +
-      'for text for one field, answer with just that text, ready to paste. Nothing you write is ' +
+      'for text for one field, answer with just that text, ready to paste. ' +
+      // QF.79: form fields are plain text, so drafts carry no Markdown.
+      'Write field text and fill values as plain text with no Markdown: no **bold**, no # ' +
+      'headings, no - bullet lists, no backticks; use plain sentences and line breaks. ' +
+      'Nothing you write is ' +
       'saved until the GM saves the form. ' +
       // MX.6 (D369): new records come back as one content-format file, which
       // the dock opens in the Import content preview for the GM to approve.

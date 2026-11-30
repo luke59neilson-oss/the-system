@@ -399,6 +399,9 @@ export function e2eQuickResponse(prompt: string, role: 'fast' | 'strong'): strin
 export function e2eDockDraft(prompt: string): string | null {
   const asks = prompt.slice(prompt.lastIndexOf('The GM asks:'));
   if (asks.includes('what level is the party?')) return 'They are level 4.';
+  // QF.79: a field draft that still carries Markdown, for Insert to strip.
+  if (asks.includes('MARKDOWN'))
+    return '## Tide archers\n\n**Reef archers** loose arrows with the tide:\n\n- patient\n- `wet`';
   if (asks.includes('DESCRIBE'))
     return 'Reef archers who loose arrows with the tide at their backs.';
   if (asks.includes('BANDITS')) {

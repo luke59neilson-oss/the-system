@@ -8,6 +8,7 @@ import {
   matchField,
   parseFill,
   placeOf,
+  stripMarkdown,
   proposalFor,
   undoPlan,
   undoValues,
@@ -253,5 +254,39 @@ describe('Insert only for a draft that fits a field (QF.78)', () => {
   });
   it('a request for text on a form with no long field and no named field offers nothing', () => {
     expect(insertTarget('Write something', [{ key: 'name', label: 'Name', value: '' }])).toBeNull();
+  });
+});
+
+describe('plain text in field drafts (QF.79)', () => {
+  it('takes basic Markdown out of a draft', () => {
+    expect(stripMarkdown('## The Reef\n\n**Bold** and *soft* and __strong__ words.')).toBe(
+      'The Reef\n\nBold and soft and strong words.',
+    );
+    expect(stripMarkdown('- one\n* two\n+ three')).toBe('• one\n• two\n• three');
+    expect(stripMarkdown('Use `Identify` on [the stalker](https://x.example/a).')).toBe(
+      'Use Identify on the stalker.',
+    );
+    expect(stripMarkdown('> quoted line\n\n---\n\nafter')).toBe('quoted line\n\nafter');
+    expect(stripMarkdown('_lean_ text')).toBe('lean text');
+  });
+  it('leaves plain text alone, including snake_case, 2*3 and a lone dash', () => {
+    for (const t of [
+      'Reef archers who loose arrows with the tide at their backs.',
+      'snake_case_name stays',
+      'Deals 2*3 damage, then 4 * 5.',
+      'A dash - in a sentence.',
+      '1. First\n2. Second',
+    ]) {
+      expect(stripMarkdown(t)).toBe(t);
+    }
+  });
+  it('Insert and Fill offer the stripped text', () => {
+    expect(proposalFor('Describe it', '**Tide** archers.', classForm)).toEqual({
+      kind: 'insert',
+      field: classForm[1],
+      text: 'Tide archers.',
+    });
+    const fill = proposalFor('fill it', fence({ fill: { Name: '**Rook**' } }), npcForm);
+    expect(fill.kind === 'fill' && fill.changes[0]!.after).toBe('Rook');
   });
 });

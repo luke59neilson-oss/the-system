@@ -43,6 +43,8 @@ describe('the dock request (MX.2)', () => {
     // MX.6 (D369): new records as a content file; never skill offers or evolutions.
     expect(r.system).toContain('"format": "the-system/content"');
     expect(r.system).toContain('never write skillOffers or evolutions');
+    // QF.79: field drafts and fill values come back as plain text.
+    expect(r.system).toContain('plain text with no Markdown');
   });
 
   it('the route sends what the browser reported and answers with the text', async () => {

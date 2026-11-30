@@ -76,7 +76,8 @@ export function parseFill(
   const raw = rawFill(answer);
   if (raw === null) return null;
   const out: FillChange[] = [];
-  for (const [name, after] of raw) {
+  for (const [name, value] of raw) {
+    const after = stripMarkdown(value);
     const field = matchField(fields, name);
     if (!field || out.some((c) => c.key === field.key)) continue;
     if (after === field.value) continue;
@@ -127,7 +128,7 @@ export function fillValues(
   const asFields = fields.map((f) => ({ ...f, value: '' }));
   return raw.map(([name, value]) => ({
     name: matchField(asFields, name)?.label ?? name,
-    value,
+    value: stripMarkdown(value),
   }));
 }
 
@@ -170,10 +171,32 @@ export function proposalFor(
   if (fields.length === 0) return { kind: 'none' };
   const fill = parseFill(answer, fields);
   if (fill !== null) return fill.length === 0 ? { kind: 'none' } : { kind: 'fill', changes: fill };
-  const text = answerText(answer);
+  const text = stripMarkdown(answerText(answer));
   const field = insertTarget(question, fields);
   if (text === '' || !field) return { kind: 'none' };
   return { kind: 'insert', field, text };
+}
+
+/**
+ * QF.79 (DESIGN §11a "ready to paste"): form fields are plain text, so basic
+ * Markdown in a draft is taken out before it goes in: headings, bold and
+ * italics, inline code, links (their text stays), block quotes and rules.
+ * Bullets become "• " so a list still reads as one.
+ */
+export function stripMarkdown(text: string): string {
+  return text
+    .replace(/^\s{0,3}#{1,6}\s+/gmu, '')
+    .replace(/^\s{0,3}>\s?/gmu, '')
+    .replace(/^\s{0,3}([-*_])(\s*\1){2,}\s*$/gmu, '')
+    .replace(/^(\s*)[-*+]\s+/gmu, '$1• ')
+    .replace(/\*\*(.+?)\*\*/gu, '$1')
+    .replace(/__(.+?)__/gu, '$1')
+    .replace(/(^|[^\w*])\*(?!\s)(.+?)(?<!\s)\*(?![\w*])/gu, '$1$2')
+    .replace(/(^|[^\w_])_(?!\s)(.+?)(?<!\s)_(?![\w_])/gu, '$1$2')
+    .replace(/`([^`\n]+)`/gu, '$1')
+    .replace(/!?\[([^\]\n]+)\]\([^)\s]+\)/gu, '$1')
+    .replace(/\n{3,}/gu, '\n\n')
+    .trim();
 }
 
 /** The value after Insert: replace, or append under what is there. */
