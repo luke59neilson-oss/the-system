@@ -25,9 +25,9 @@ import {
   type Viewport,
 } from './dockModel';
 import { readStore, useShortcut, writeStore } from './DockShortcut';
-import { describeContext, lookingAt, type PageContext } from './pageContext';
+import { lookingAt } from './pageContext';
+import { DockChat } from './DockChat';
 import { usePageContext } from './PageContextReport';
-import { dockCostLine, type Spend } from './spend';
 
 // MX.1 (DESIGN §11a): the Claude dock's shell. A slim "Claude" tab on the
 // right edge of every page of an open campaign; Ctrl+K (editable in co-DM
@@ -301,7 +301,7 @@ export function ClaudeDock({
                 </button>
               </div>
             ) : (
-              <DockAsk gmKey={gmKey} context={context} />
+              <DockChat gmKey={gmKey} context={context} />
             )}
             <p className="muted claude-dock-hint">
               {shortcut} opens and closes this. Esc collapses it.
@@ -343,95 +343,5 @@ export function ClaudeDock({
         </section>
       )}
     </>
-  );
-}
-
-/**
- * MX.2 (D350): one question and one answer, sent with what the dock is
- * looking at. MX.4 turns this into streamed chat with threads.
- */
-function DockAsk({ gmKey, context }: { gmKey: string; context: PageContext }) {
-  const [message, setMessage] = useState('');
-  const [busy, setBusy] = useState(false);
-  const [answer, setAnswer] = useState<{
-    ok: boolean;
-    text: string;
-    cost?: string | undefined;
-  } | null>(null);
-  const ask = () => {
-    if (busy || message.trim() === '') return;
-    setBusy(true);
-    setAnswer(null);
-    fetch('/api/gm/ai/dock', {
-      method: 'POST',
-      headers: { 'content-type': 'application/json', 'x-gm-key': gmKey },
-      body: JSON.stringify({ page: describeContext(context), message }),
-    })
-      .then(async (r) => {
-        const body = (await r.json().catch(() => ({}))) as {
-          text?: string;
-          error?: string;
-          cost?: number;
-          dock?: Spend;
-        };
-        setAnswer(
-          r.ok && typeof body.text === 'string'
-            ? {
-                ok: true,
-                text: body.text,
-                // MX.3: this message's cost and the dock's line on the counter.
-                cost:
-                  typeof body.cost === 'number' && body.dock
-                    ? dockCostLine(body.cost, body.dock)
-                    : undefined,
-              }
-            : { ok: false, text: body.error ?? 'Claude could not answer that' },
-        );
-      })
-      .catch(() => setAnswer({ ok: false, text: 'Could not reach the server' }))
-      .finally(() => setBusy(false));
-  };
-  return (
-    <form
-      className="claude-dock-ask"
-      onSubmit={(e) => {
-        e.preventDefault();
-        ask();
-      }}
-    >
-      <label>
-        Ask Claude
-        <textarea
-          value={message}
-          rows={3}
-          maxLength={8000}
-          data-testid="claude-dock-message"
-          onChange={(e) => setMessage(e.target.value)}
-          onKeyDown={(e) => {
-            if (e.key === 'Enter' && !e.shiftKey && !e.nativeEvent.isComposing) {
-              e.preventDefault();
-              ask();
-            }
-          }}
-        />
-      </label>
-      <button type="submit" disabled={busy || message.trim() === ''}>
-        {busy ? 'Asking…' : 'Ask'}
-      </button>
-      {answer && (
-        <p
-          className={answer.ok ? 'claude-dock-answer' : 'err'}
-          role={answer.ok ? 'status' : 'alert'}
-          data-testid="claude-dock-answer"
-        >
-          {answer.text}
-        </p>
-      )}
-      {answer?.cost && (
-        <p className="claude-dock-cost" data-testid="claude-dock-cost">
-          {answer.cost}
-        </p>
-      )}
-    </form>
   );
 }

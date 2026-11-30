@@ -4190,3 +4190,86 @@ ol.change-log li.undone .change-text {
   background: rgba(156, 194, 255, 0.08);
   pointer-events: none;
 }
+/* MX.4: the dock's chat: threads, the message log, Retry, the dock's model. */
+.claude-dock-chat {
+  display: grid;
+  gap: 8px;
+}
+.claude-dock-threads {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: end;
+  gap: 6px;
+}
+.claude-dock-threads label {
+  display: grid;
+  gap: 2px;
+  /* The chat list has the whole row; its buttons sit on one row under it. */
+  flex: 1 1 100%;
+  min-width: 0;
+}
+.claude-dock-threads button {
+  flex: 0 0 auto;
+}
+.claude-dock-threads select {
+  width: 100%;
+}
+.claude-dock-writing {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+.claude-dock-writing p {
+  margin: 0;
+}
+.claude-dock-inline {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: end;
+  gap: 6px;
+}
+.claude-dock-inline p {
+  margin: 0;
+  flex-basis: 100%;
+}
+.claude-dock-inline label {
+  display: grid;
+  gap: 2px;
+  flex: 1 1 160px;
+}
+.claude-dock-log {
+  display: grid;
+  gap: 8px;
+  max-height: 46vh;
+  overflow-y: auto;
+  padding: 4px 0;
+}
+.claude-dock-msg p {
+  margin: 0;
+}
+.claude-dock-question {
+  justify-self: end;
+  padding: 6px 8px;
+  border-radius: 6px;
+  background: var(--surface-2, rgba(127, 127, 127, 0.12));
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+.claude-dock-msg {
+  display: grid;
+  gap: 4px;
+}
+.claude-dock-settings summary {
+  cursor: pointer;
+  font-size: 0.85rem;
+}
+.claude-dock-settings form {
+  display: grid;
+  gap: 4px;
+  margin-top: 6px;
+}
+.claude-dock-settings label {
+  display: grid;
+  gap: 2px;
+}

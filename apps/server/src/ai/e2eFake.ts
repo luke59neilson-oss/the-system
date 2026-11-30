@@ -44,6 +44,7 @@ export const e2eFakeCipher: SecretCipher = {
 
 /** Like the live client, the fake refuses to answer without a saved key. */
 export function e2eFakeClient(key: () => string | null, models: () => AiModelSettings): AiClient {
+  const failedOnce = new Set<string>();
   return {
     complete(request) {
       if (key() === null) {
@@ -76,12 +77,30 @@ export function e2eFakeClient(key: () => string | null, models: () => AiModelSet
         });
       }
       // MX.2, TEST ONLY: the dock's request read back, so the e2e sees what was sent.
+      // MX.4, TEST ONLY: streamed in pieces; a question holding "FAIL ONCE"
+      // fails the first time it is asked (for Retry); the model answering is
+      // the dock's own setting when set.
       if (last.startsWith(DOCK_PROMPT_START)) {
-        return Promise.resolve({
-          text: `Fake Claude received:\n${last}`,
-          model: models().strong,
-          usage: { inputTokens: 300, outputTokens: 40 },
-        });
+        if (last.includes('FAIL ONCE') && !failedOnce.has(last)) {
+          failedOnce.add(last);
+          return Promise.reject(new AiError('Fake network trouble: try again', 'network'));
+        }
+        const text = `Fake Claude received:\n${last}`;
+        const model = request.model ?? models().strong;
+        const usage = { inputTokens: 300, outputTokens: 40 };
+        if (!request.onText) return Promise.resolve({ text, model, usage });
+        const onText = request.onText;
+        return (async () => {
+          // Eight pieces, whatever the length, so the e2e can watch it grow.
+          const size = Math.ceil(text.length / 8);
+          for (let i = 0; i < text.length; i += size) {
+            const piece = text.slice(i, i + size);
+            if (request.signal?.aborted) throw new AiError('The request was cancelled', 'network');
+            onText(piece);
+            await new Promise((r) => setTimeout(r, 120));
+          }
+          return { text, model, usage };
+        })();
       }
       // MW.2, TEST ONLY: two clean drafts and a spell with no cost, which the builder flags.
       if (last.startsWith('Skill-offer drafts.')) {

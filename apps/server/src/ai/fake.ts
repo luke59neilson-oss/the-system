@@ -50,7 +50,7 @@ export class FixtureAiClient implements AiClient {
     }
     const reply: AiReply = {
       text: fixture.text,
-      model: this.models[request.role],
+      model: request.model ?? this.models[request.role],
       usage: fixture.usage ?? {
         inputTokens: Math.ceil((request.system.length + prompt.length) / 4),
         outputTokens: Math.ceil(fixture.text.length / 4),
