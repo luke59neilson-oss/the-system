@@ -820,3 +820,6 @@ DESIGN/ROADMAP; do not re-apply them.
     instead (MX.5's Fill) for those kinds.
     Built in part (D371): an optional `ideas` section; lore notes are GM
     notes (`gmNotes`). Classes, races and professions are still open.
+    Built in full (D373): optional `classes`, `races` and `professions`
+    sections checked by the library's own rules, and `encounters` saved as
+    GM notes tagged "encounter".

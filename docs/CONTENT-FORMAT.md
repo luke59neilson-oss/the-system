@@ -58,7 +58,11 @@ content.
   "regions": [],
   "shops": [],
   "gmNotes": [],
-  "ideas": []
+  "ideas": [],
+  "classes": [],
+  "races": [],
+  "professions": [],
+  "encounters": []
 }
 ```
 
@@ -250,6 +254,31 @@ Claude dock's lore notes) is a GM note too.
 
 Each lands on the GM's Ideas board (source "content file"). Players never
 see it. Example: [`content-examples/ideas.json`](content-examples/ideas.json).
+
+### `classes`, `races`, `professions`: library tracks (MX.6)
+
+| Key | Required | Meaning |
+| --- | --- | --- |
+| `name` | yes | The class, race or profession. |
+| `description` | no | Shown in the library. |
+| `skills` | classes yes, professions no, races none | Starting skills `{ "name", "rarity" }` (a starting class has exactly 3). |
+| `weights` | classes only, yes | Stat id → weight for the class's per-level stats. |
+| `points` | no | Per level: `{ "stats": { "<stat id>": n }, "free": n }` (ML.2). |
+
+Each becomes a library entry (`classDef.define`, `raceDef.define`,
+`professionDef.define`), so the library's own checks apply in the preview:
+the grade's points budget, the starting-skill count, unique names.
+
+### `encounters`: encounters (MX.6)
+
+| Key | Required | Meaning |
+| --- | --- | --- |
+| `title` | yes | The encounter. |
+| `body` | no | Foes, terrain, stakes, how it can end. |
+| `tags` | no | Up to 11 more tags. |
+
+The app has no encounter record, so each is saved as a GM note tagged
+`encounter` (players never see it).
 
 ### `hunger` (retired)
 

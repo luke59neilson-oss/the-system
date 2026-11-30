@@ -23,6 +23,10 @@ export const CREATE_SECTIONS = [
   'shops',
   'gmNotes',
   'ideas',
+  'classes',
+  'races',
+  'professions',
+  'encounters',
 ] as const;
 
 /** Header keys of a content file that create nothing (kept as is). */
@@ -106,6 +110,10 @@ export function draftSummary(counts: CreateDraft['counts']): string {
     shops: ['shop', 'shops'],
     gmNotes: ['GM note', 'GM notes'],
     ideas: ['story idea', 'story ideas'],
+    classes: ['class', 'classes'],
+    races: ['race', 'races'],
+    professions: ['profession', 'professions'],
+    encounters: ['encounter', 'encounters'],
   };
   const parts = counts.map(({ section, count }) => {
     const [one, many] = names[section] ?? [section, section];

@@ -338,6 +338,55 @@ export const contentGmNoteSchema = z
   })
   .describe('A GM private note; players never see it.');
 
+/** MX.6 (D373): points per level of a class, race or profession (ML.2). */
+const levelPoints = z
+  .strictObject({
+    stats: statMap,
+    free: z.number().int().min(0).max(1_000_000),
+  })
+  .describe('Whole points per stat plus free points, per level.');
+const librarySkill = z
+  .strictObject({ name, rarity: id })
+  .describe('A skill the track starts with, by library name and rarity.');
+
+/** MX.6 (DESIGN §11a, D373): a class library entry. */
+export const contentClassSchema = z
+  .strictObject({
+    name,
+    description: description.optional(),
+    skills: z.array(librarySkill).max(20),
+    weights: statMap.describe('Stat id → weight for the class’s per-level stats.'),
+    points: levelPoints.optional(),
+  })
+  .describe('A class for the library; the library’s budget checks apply.');
+
+/** MX.6 (D373): a race library entry. */
+export const contentRaceSchema = z
+  .strictObject({ name, description: description.optional(), points: levelPoints.optional() })
+  .describe('A race for the library; the library’s budget checks apply.');
+
+/** MX.6 (D373): a profession library entry. */
+export const contentProfessionSchema = z
+  .strictObject({
+    name,
+    description: description.optional(),
+    skills: z.array(librarySkill).max(20).optional(),
+    points: levelPoints.optional(),
+  })
+  .describe('A profession for the library; the library’s budget checks apply.');
+
+/** MX.6 (D373): an encounter, kept as a GM note tagged "encounter". */
+export const contentEncounterSchema = z
+  .strictObject({
+    title: name,
+    body: text.optional().describe('Foes, terrain, stakes, how it can end.'),
+    tags: z
+      .array(z.string().trim().min(1).max(CONTENT_LIMITS.tag))
+      .max(CONTENT_LIMITS.tags - 1)
+      .optional(),
+  })
+  .describe('An encounter, saved as a GM note tagged "encounter"; players never see it.');
+
 /** MX.6 (Q104, D371): a story idea for the GM's Ideas board (MW.3). */
 export const contentIdeaSchema = z
   .strictObject({
@@ -383,6 +432,10 @@ export const contentFileSchema = z
     shops: list(contentShopSchema),
     gmNotes: list(contentGmNoteSchema),
     ideas: list(contentIdeaSchema),
+    classes: list(contentClassSchema),
+    races: list(contentRaceSchema),
+    professions: list(contentProfessionSchema),
+    encounters: list(contentEncounterSchema),
     hunger: contentHungerSchema.optional(),
   })
   .describe('A content file for The System (docs/CONTENT-FORMAT.md).');

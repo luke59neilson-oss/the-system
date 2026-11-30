@@ -1,0 +1,25 @@
+{
+  "format": "the-system/content",
+  "version": 1,
+  "title": "A reef class, race and profession, and an encounter",
+  "classes": [
+    {
+      "name": "Tidecaller",
+      "description": "Calls the sea to fight beside them.",
+      "skills": [
+        { "name": "Basic Archery", "rarity": "common" },
+        { "name": "Basic Stealth", "rarity": "common" },
+        { "name": "Basic Mana Bolt", "rarity": "common" }
+      ],
+      "weights": { "strength": 1, "agility": 2, "intelligence": 3 },
+      "points": { "stats": { "strength": 1, "agility": 2, "intelligence": 3 }, "free": 2 }
+    }
+  ],
+  "races": [{ "name": "Reefkin", "points": { "stats": { "perception": 2, "intelligence": 2 }, "free": 1 } }],
+  "professions": [
+    { "name": "Pearl Diver", "points": { "stats": { "intelligence": 1, "wisdom": 1, "vitality": 1 }, "free": 2 } }
+  ],
+  "encounters": [
+    { "title": "Eels at the bell", "body": "Three reef eels coil around the drowned bell; the tide turns in ten rounds.", "tags": ["reef"] }
+  ]
+}

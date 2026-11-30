@@ -13,6 +13,7 @@ import {
   draftSummary,
   REFUSED_SECTIONS,
   UNKNOWN_SECTION_REASON,
+  CREATE_SECTIONS,
 } from '../src/gm/dockCreateModel';
 
 const fence = (o: unknown) => 'Here they are.\n\n```json\n' + JSON.stringify(o) + '\n```\n';
@@ -45,6 +46,24 @@ const everyKind = {
   shops: [{ name: 'Brine & Barter', wares: [{ item: 'Reef Knife', price: 12 }] }],
   gmNotes: [{ title: 'Bell', body: 'It rings for the dead.' }],
   ideas: [{ text: 'The bell rings when a liar crosses the flats.', kind: 'twist' }],
+  classes: [
+    {
+      name: 'Tidecaller',
+      description: 'Calls the sea.',
+      skills: [
+        { name: 'Tidecall', rarity: 'common' },
+        { name: 'Brine Ward', rarity: 'common' },
+        { name: 'Undertow', rarity: 'common' },
+      ],
+      weights: { strength: 1, agility: 2, intelligence: 3 },
+      points: { stats: { strength: 1, agility: 2, intelligence: 3 }, free: 2 },
+    },
+  ],
+  races: [{ name: 'Reefkin', points: { stats: { perception: 2, intelligence: 2 }, free: 1 } }],
+  professions: [
+    { name: 'Diver', points: { stats: { intelligence: 1, wisdom: 1, vitality: 1 }, free: 2 } },
+  ],
+  encounters: [{ title: 'Eels at the bell', body: 'Three reef eels guard the bell.' }],
 };
 
 const ctx: CommandContext = {
@@ -95,9 +114,14 @@ describe('createDraftFrom (MX.6, D369)', () => {
       'shops',
       'gmNotes',
       'ideas',
+      'classes',
+      'races',
+      'professions',
+      'encounters',
     ]);
+    expect(d.counts.map((c) => c.section)).toEqual([...CREATE_SECTIONS]);
     expect(draftSummary(d.counts)).toBe(
-      '1 skill, 1 item, 1 title, 1 bestiary entry, 1 quest, 1 place, 1 shop, 1 GM note and 1 story idea',
+      '1 skill, 1 item, 1 title, 1 bestiary entry, 1 quest, 1 place, 1 shop, 1 GM note, 1 story idea, 1 class, 1 race, 1 profession and 1 encounter',
     );
   });
 
@@ -107,19 +131,9 @@ describe('createDraftFrom (MX.6, D369)', () => {
     if (!p.ok) throw new Error(JSON.stringify(p.errors));
     expect(p.errors).toEqual([]);
     // Every kept section reaches the importer, and each entry would apply.
-    expect(p.entries.map((e) => e.error)).toEqual(Array(9).fill(null));
+    expect(p.entries.map((e) => e.error)).toEqual(Array(CREATE_SECTIONS.length).fill(null));
     expect(p.entries.map((e) => e.path).sort()).toEqual(
-      [
-        'bestiary',
-        'gmNotes',
-        'ideas',
-        'items',
-        'quests',
-        'regions',
-        'shops',
-        'skills',
-        'titles',
-      ].map((s) => `${s}[0]`),
+      [...CREATE_SECTIONS].sort().map((s) => `${s}[0]`),
     );
   });
 
@@ -148,6 +162,24 @@ describe('createDraftFrom (MX.6, D369)', () => {
     expect(kept.skillOffers).toBeUndefined();
     expect(kept.evolutions).toBeUndefined();
     expect(d.counts).toHaveLength(2);
+  });
+
+  it('an over-budget class is flagged by the library check (D373)', () => {
+    const greedy = {
+      format: 'the-system/content',
+      version: 1,
+      classes: [
+        {
+          name: 'Greedy',
+          skills: [],
+          weights: { strength: 1 },
+          points: { stats: { strength: 500 }, free: 0 },
+        },
+      ],
+    };
+    const p = previewContent(campaign(), createDraftFrom(fence(greedy))!.text, ctx);
+    if (!p.ok) throw new Error(JSON.stringify(p.errors));
+    expect(p.entries[0]?.error).not.toBeNull();
   });
 
   it('keeps only known create sections: anything else is left out with a reason (D372)', () => {

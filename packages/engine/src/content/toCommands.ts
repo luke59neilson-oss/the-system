@@ -133,6 +133,54 @@ export function contentToCommands(
       },
     }),
   );
+  // MX.6 (D373): library tracks; the reducer runs the library's own checks.
+  (content.classes ?? []).forEach(({ description, points, ...c }, i) =>
+    commands.push({
+      path: `classes[${i}]`,
+      command: {
+        type: 'classDef.define',
+        ...c,
+        ...(description === undefined ? {} : { description }),
+        ...(points === undefined ? {} : { points }),
+      },
+    }),
+  );
+  (content.races ?? []).forEach(({ description, points, ...r }, i) =>
+    commands.push({
+      path: `races[${i}]`,
+      command: {
+        type: 'raceDef.define',
+        ...r,
+        ...(description === undefined ? {} : { description }),
+        ...(points === undefined ? {} : { points }),
+      },
+    }),
+  );
+  (content.professions ?? []).forEach(({ description, points, skills, ...pr }, i) =>
+    commands.push({
+      path: `professions[${i}]`,
+      command: {
+        type: 'professionDef.define',
+        ...pr,
+        ...(description === undefined ? {} : { description }),
+        ...(skills === undefined ? {} : { skills }),
+        ...(points === undefined ? {} : { points }),
+      },
+    }),
+  );
+  // Encounters are GM notes tagged "encounter" (the app has no encounter record).
+  (content.encounters ?? []).forEach(({ tags, ...e }, i) =>
+    commands.push({
+      path: `encounters[${i}]`,
+      command: {
+        type: 'note.create',
+        characterId: null,
+        kind: 'gm',
+        ...e,
+        tags: ['encounter', ...(tags ?? []).filter((t) => t.toLowerCase() !== 'encounter')],
+      },
+    }),
+  );
   // `hunger` (M9.5) still reads, but stands for nothing (MT.3: no hunger tracker).
   return { commands, errors };
 }

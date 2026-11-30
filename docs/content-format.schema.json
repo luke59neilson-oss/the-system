@@ -795,6 +795,270 @@
         "description": "A story idea for the GM’s Ideas board; players never see it."
       }
     },
+    "classes": {
+      "maxItems": 500,
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 80
+          },
+          "description": {
+            "type": "string",
+            "maxLength": 2000
+          },
+          "skills": {
+            "maxItems": 20,
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "name": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 80
+                },
+                "rarity": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 40,
+                  "description": "An id from the rules config, e.g. \"rare\", \"vitality\", \"ring\", \"E\"."
+                }
+              },
+              "required": [
+                "name",
+                "rarity"
+              ],
+              "additionalProperties": false,
+              "description": "A skill the track starts with, by library name and rarity."
+            }
+          },
+          "weights": {
+            "type": "object",
+            "propertyNames": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 40,
+              "description": "An id from the rules config, e.g. \"rare\", \"vitality\", \"ring\", \"E\"."
+            },
+            "additionalProperties": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 1000000
+            },
+            "description": "Stat id → weight for the class’s per-level stats."
+          },
+          "points": {
+            "type": "object",
+            "properties": {
+              "stats": {
+                "type": "object",
+                "propertyNames": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 40,
+                  "description": "An id from the rules config, e.g. \"rare\", \"vitality\", \"ring\", \"E\"."
+                },
+                "additionalProperties": {
+                  "type": "integer",
+                  "minimum": 0,
+                  "maximum": 1000000
+                },
+                "description": "Stat id → whole points, 0 or more."
+              },
+              "free": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 1000000
+              }
+            },
+            "required": [
+              "stats",
+              "free"
+            ],
+            "additionalProperties": false,
+            "description": "Whole points per stat plus free points, per level."
+          }
+        },
+        "required": [
+          "name",
+          "skills",
+          "weights"
+        ],
+        "additionalProperties": false,
+        "description": "A class for the library; the library’s budget checks apply."
+      }
+    },
+    "races": {
+      "maxItems": 500,
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 80
+          },
+          "description": {
+            "type": "string",
+            "maxLength": 2000
+          },
+          "points": {
+            "type": "object",
+            "properties": {
+              "stats": {
+                "type": "object",
+                "propertyNames": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 40,
+                  "description": "An id from the rules config, e.g. \"rare\", \"vitality\", \"ring\", \"E\"."
+                },
+                "additionalProperties": {
+                  "type": "integer",
+                  "minimum": 0,
+                  "maximum": 1000000
+                },
+                "description": "Stat id → whole points, 0 or more."
+              },
+              "free": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 1000000
+              }
+            },
+            "required": [
+              "stats",
+              "free"
+            ],
+            "additionalProperties": false,
+            "description": "Whole points per stat plus free points, per level."
+          }
+        },
+        "required": [
+          "name"
+        ],
+        "additionalProperties": false,
+        "description": "A race for the library; the library’s budget checks apply."
+      }
+    },
+    "professions": {
+      "maxItems": 500,
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 80
+          },
+          "description": {
+            "type": "string",
+            "maxLength": 2000
+          },
+          "skills": {
+            "maxItems": 20,
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "name": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 80
+                },
+                "rarity": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 40,
+                  "description": "An id from the rules config, e.g. \"rare\", \"vitality\", \"ring\", \"E\"."
+                }
+              },
+              "required": [
+                "name",
+                "rarity"
+              ],
+              "additionalProperties": false,
+              "description": "A skill the track starts with, by library name and rarity."
+            }
+          },
+          "points": {
+            "type": "object",
+            "properties": {
+              "stats": {
+                "type": "object",
+                "propertyNames": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 40,
+                  "description": "An id from the rules config, e.g. \"rare\", \"vitality\", \"ring\", \"E\"."
+                },
+                "additionalProperties": {
+                  "type": "integer",
+                  "minimum": 0,
+                  "maximum": 1000000
+                },
+                "description": "Stat id → whole points, 0 or more."
+              },
+              "free": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 1000000
+              }
+            },
+            "required": [
+              "stats",
+              "free"
+            ],
+            "additionalProperties": false,
+            "description": "Whole points per stat plus free points, per level."
+          }
+        },
+        "required": [
+          "name"
+        ],
+        "additionalProperties": false,
+        "description": "A profession for the library; the library’s budget checks apply."
+      }
+    },
+    "encounters": {
+      "maxItems": 500,
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "title": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 80
+          },
+          "body": {
+            "description": "Foes, terrain, stakes, how it can end.",
+            "type": "string",
+            "maxLength": 4000
+          },
+          "tags": {
+            "maxItems": 11,
+            "type": "array",
+            "items": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 40
+            }
+          }
+        },
+        "required": [
+          "title"
+        ],
+        "additionalProperties": false,
+        "description": "An encounter, saved as a GM note tagged \"encounter\"; players never see it."
+      }
+    },
     "hunger": {
       "type": "object",
       "properties": {
