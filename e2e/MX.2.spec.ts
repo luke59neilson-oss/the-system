@@ -58,6 +58,10 @@ test('an unsaved class field reaches the dock’s request', async ({ browser }) 
   await gm.getByRole('button', { name: 'Ask', exact: true }).click();
   const answer = gm.getByTestId('claude-dock-answer');
   await expect(answer).toContainText('Fake Claude received:');
+  // MX.3: the answer's cost and the dock's line on the spend counter.
+  await expect(gm.getByTestId('claude-dock-cost')).toHaveText(
+    /^This answer: \$\d+\.\d+ · Dock: \$\d+\.\d+ · 1 call$/,
+  );
   await expect(answer).toContainText('Record: Class id');
   await expect(answer).toContainText('- Description [unsaved]: Tide-touched marksmen of the reef');
   await expect(answer).toContainText('- Name: Archer');

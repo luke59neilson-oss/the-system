@@ -7,7 +7,7 @@
 // can never be stored with it.
 import { AiError, type AiClient, type AiModelSettings } from './client';
 import { FixtureAiClient, streamPieces } from './fake';
-import { DOCK_PROMPT_START } from './dockRoutes';
+import { DOCK_PROMPT_START, VOICE_DRAFT_START } from './dockRoutes';
 import { GENERATE_FIXTURES } from './fixtures/generate';
 import type { SecretCipher } from './keyStore';
 import type { SpeakerEmbedder } from '../speech/speakers';
@@ -64,6 +64,15 @@ export function e2eFakeClient(key: () => string | null, models: () => AiModelSet
           text: e2eSuggestions(last),
           model: models().fast,
           usage: { inputTokens: 400, outputTokens: 60 },
+        });
+      }
+      // MX.3, TEST ONLY: a Voice and style draft that names the campaign it read.
+      if (last.startsWith(VOICE_DRAFT_START)) {
+        const name = /Campaign "([^"]*)"/u.exec(request.context ?? '')?.[1] ?? 'unknown';
+        return Promise.resolve({
+          text: `Fake voice for ${name}: terse, salt-worn, no modern slang.`,
+          model: models().strong,
+          usage: { inputTokens: 300, outputTokens: 40 },
         });
       }
       // MX.2, TEST ONLY: the dock's request read back, so the e2e sees what was sent.

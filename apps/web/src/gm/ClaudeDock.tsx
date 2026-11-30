@@ -27,6 +27,7 @@ import {
 import { readStore, useShortcut, writeStore } from './DockShortcut';
 import { describeContext, lookingAt, type PageContext } from './pageContext';
 import { usePageContext } from './PageContextReport';
+import { dockCostLine, type Spend } from './spend';
 
 // MX.1 (DESIGN §11a): the Claude dock's shell. A slim "Claude" tab on the
 // right edge of every page of an open campaign; Ctrl+K (editable in co-DM
@@ -352,7 +353,11 @@ export function ClaudeDock({
 function DockAsk({ gmKey, context }: { gmKey: string; context: PageContext }) {
   const [message, setMessage] = useState('');
   const [busy, setBusy] = useState(false);
-  const [answer, setAnswer] = useState<{ ok: boolean; text: string } | null>(null);
+  const [answer, setAnswer] = useState<{
+    ok: boolean;
+    text: string;
+    cost?: string | undefined;
+  } | null>(null);
   const ask = () => {
     if (busy || message.trim() === '') return;
     setBusy(true);
@@ -363,10 +368,23 @@ function DockAsk({ gmKey, context }: { gmKey: string; context: PageContext }) {
       body: JSON.stringify({ page: describeContext(context), message }),
     })
       .then(async (r) => {
-        const body = (await r.json().catch(() => ({}))) as { text?: string; error?: string };
+        const body = (await r.json().catch(() => ({}))) as {
+          text?: string;
+          error?: string;
+          cost?: number;
+          dock?: Spend;
+        };
         setAnswer(
           r.ok && typeof body.text === 'string'
-            ? { ok: true, text: body.text }
+            ? {
+                ok: true,
+                text: body.text,
+                // MX.3: this message's cost and the dock's line on the counter.
+                cost:
+                  typeof body.cost === 'number' && body.dock
+                    ? dockCostLine(body.cost, body.dock)
+                    : undefined,
+              }
             : { ok: false, text: body.error ?? 'Claude could not answer that' },
         );
       })
@@ -407,6 +425,11 @@ function DockAsk({ gmKey, context }: { gmKey: string; context: PageContext }) {
           data-testid="claude-dock-answer"
         >
           {answer.text}
+        </p>
+      )}
+      {answer?.cost && (
+        <p className="claude-dock-cost" data-testid="claude-dock-cost">
+          {answer.cost}
         </p>
       )}
     </form>

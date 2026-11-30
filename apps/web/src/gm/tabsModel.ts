@@ -61,6 +61,8 @@ export const WINDOWS: Readonly<Record<string, readonly ConsoleTab[]>> = {
   reference: ['library'],
   'rules-settings': ['library'],
   'codm-settings': ['library'],
+  // MX.3: the Claude dock's Voice and style note (DESIGN §11a).
+  'dock-voice': ['library'],
   // QF.44: Back up now, Download campaign, Restore (DESIGN §9a "campaigns and backups").
   'campaign-backups': ['library'],
 };

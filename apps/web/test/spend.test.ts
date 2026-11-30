@@ -1,6 +1,7 @@
 // MC.A review M1: the spend counter's line and when it rereads the tally.
 import { describe, expect, it } from 'vitest';
 import {
+  dockCostLine,
   SPEND_POLL_MS,
   shouldPollSpend,
   shownSpend,
@@ -96,5 +97,16 @@ describe('spend poll (QF.35)', () => {
     expect(shownSpend({ over: oldSeed, spend: reread }, oldSeed)).toBe(reread);
     expect(shownSpend({ over: oldSeed, spend: reread }, newSeed)).toBe(newSeed);
     expect(shownSpend({ over: null, spend: reread }, null)).toBe(reread);
+  });
+});
+
+describe('the dock cost line (MX.3)', () => {
+  it('names this answer and the dock tally', () => {
+    expect(dockCostLine(0.0042, { calls: 1, dollars: 0.0042 })).toBe(
+      'This answer: $0.004 · Dock: $0.004 · 1 call',
+    );
+    expect(dockCostLine(0.01, { calls: 3, dollars: 1.234 })).toBe(
+      'This answer: $0.010 · Dock: $1.23 · 3 calls',
+    );
   });
 });

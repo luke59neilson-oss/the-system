@@ -69,6 +69,7 @@ import { NeedsYou } from './NeedsYou';
 import { TABS, tabOf } from './tabsModel';
 import { ContextRegistry } from './pageContext';
 import { PageContextProvider, useReportContext } from './PageContextReport';
+import { DockVoice } from './DockVoice';
 
 // MX.1: the Claude dock is its own chunk, loaded only once a campaign is open
 // in the GM console, so the player screens never fetch it.
@@ -575,6 +576,9 @@ function GmConsole({
                 </Place>
                 <Place id="codm-settings" tab={tab}>
                   <CoDmSettings gmKey={gmKey} campaignName={state.name} />
+                </Place>
+                <Place id="dock-voice" tab={tab}>
+                  <DockVoice key={state.name} gmKey={gmKey} campaignName={state.name} />
                 </Place>
                 <Place id="campaign-backups" tab={tab}>
                   <CampaignBackups

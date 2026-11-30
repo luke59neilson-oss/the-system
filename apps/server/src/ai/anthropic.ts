@@ -3,8 +3,10 @@
 // FixtureAiClient, and never call the paid API (LOOP Hard rules).
 import {
   AiError,
+  MAX_TOOL_ROUNDS,
   redactKey,
   type AiClient,
+  type AiUsage,
   type AiModelSettings,
   type AiReply,
   type AiRequest,
@@ -19,7 +21,31 @@ interface MessagesReply {
   model?: unknown;
   content?: unknown;
   stop_reason?: unknown;
-  usage?: { input_tokens?: unknown; output_tokens?: unknown };
+  usage?: {
+    input_tokens?: unknown;
+    output_tokens?: unknown;
+    cache_creation_input_tokens?: unknown;
+    cache_read_input_tokens?: unknown;
+  };
+}
+
+/** MX.3: the cache counts of a reply's usage, when the API reports them. */
+export function cacheUsage(
+  u:
+    | {
+        cache_creation_input_tokens?: unknown;
+        cache_read_input_tokens?: unknown;
+      }
+    | undefined,
+): { cacheWriteTokens?: number; cacheReadTokens?: number } {
+  const out: { cacheWriteTokens?: number; cacheReadTokens?: number } = {};
+  if (typeof u?.cache_creation_input_tokens === 'number' && u.cache_creation_input_tokens > 0) {
+    out.cacheWriteTokens = u.cache_creation_input_tokens;
+  }
+  if (typeof u?.cache_read_input_tokens === 'number' && u.cache_read_input_tokens > 0) {
+    out.cacheReadTokens = u.cache_read_input_tokens;
+  }
+  return out;
 }
 
 export class AnthropicClient implements AiClient {
@@ -37,6 +63,95 @@ export class AnthropicClient implements AiClient {
       throw new AiError('No API key is set: add one in Co-DM settings', 'no-key');
     }
     const model = this.models()[request.role];
+    const base = {
+      model,
+      max_tokens: request.maxTokens,
+      // MX.3: the context block carries the prompt-cache marker.
+      system:
+        request.context === undefined
+          ? request.system
+          : [
+              { type: 'text', text: request.system },
+              { type: 'text', text: request.context, cache_control: { type: 'ephemeral' } },
+            ],
+    };
+    const tools = request.tools && request.tools.length > 0 ? request.tools : null;
+    if (tools === null || !request.runTool) {
+      const res = await this.send(key, request, {
+        ...base,
+        messages: request.messages,
+        ...(request.onText ? { stream: true } : {}),
+      });
+      if (request.onText) return readStream(res, model, request.onText, key);
+      return (await parseReply(res, model)).reply;
+    }
+    return this.withTools(key, request, base, tools, request.runTool);
+  }
+
+  /**
+   * MX.3 (D356): the tool loop. While the model stops to call a tool, run it
+   * and send the results back; after `maxToolRounds` rounds the model is told
+   * to answer (`tool_choice: none`). Not streamed: the whole answer is passed
+   * to `onText` once at the end. Usage is summed over the rounds, and a
+   * failure after a billed round reports what was used.
+   */
+  private async withTools(
+    key: string,
+    request: AiRequest,
+    base: Record<string, unknown>,
+    tools: NonNullable<AiRequest['tools']>,
+    runTool: NonNullable<AiRequest['runTool']>,
+  ): Promise<AiReply> {
+    const max = Math.max(0, request.maxToolRounds ?? MAX_TOOL_ROUNDS);
+    const messages: unknown[] = [...request.messages];
+    let used: AiUsage | null = null;
+    let lastModel = String(base.model);
+    for (let round = 0; ; round++) {
+      const last = round >= max;
+      let parsed: { reply: AiReply; blocks: unknown[] };
+      try {
+        const res = await this.send(key, request, {
+          ...base,
+          messages,
+          tools,
+          ...(last ? { tool_choice: { type: 'none' } } : {}),
+        });
+        parsed = await parseReply(res, String(base.model));
+      } catch (e) {
+        if (e instanceof AiError && used !== null && !e.partial) {
+          throw new AiError(e.message, e.kind, { text: '', model: lastModel, usage: used });
+        }
+        throw e;
+      }
+      const { reply, blocks } = parsed;
+      lastModel = reply.model;
+      used = used === null ? reply.usage : addUsage(used, reply.usage);
+      const calls = blocks.filter(isToolUse);
+      if (last || reply.stopReason !== 'tool_use' || calls.length === 0) {
+        if (request.onText && reply.text !== '') request.onText(reply.text);
+        return { ...reply, usage: used };
+      }
+      messages.push({ role: 'assistant', content: blocks });
+      messages.push({
+        role: 'user',
+        content: calls.map((c) => {
+          try {
+            return { type: 'tool_result', tool_use_id: c.id, content: runTool(c.name, c.input) };
+          } catch (e) {
+            const why = e instanceof Error ? e.message : String(e);
+            return {
+              type: 'tool_result',
+              tool_use_id: c.id,
+              content: `The tool failed: ${why}`,
+              is_error: true,
+            };
+          }
+        }),
+      });
+    }
+  }
+
+  private async send(key: string, request: AiRequest, body: unknown): Promise<Response> {
     const timeoutMs = request.timeoutMs ?? this.timeoutMs;
     let res: Response;
     try {
@@ -50,20 +165,14 @@ export class AnthropicClient implements AiClient {
           'x-api-key': key,
           'anthropic-version': ANTHROPIC_VERSION,
         },
-        body: JSON.stringify({
-          model,
-          max_tokens: request.maxTokens,
-          system: request.system,
-          messages: request.messages,
-          ...(request.onText ? { stream: true } : {}),
-        }),
+        body: JSON.stringify(body),
       });
     } catch (e) {
       const why = e instanceof Error ? e.message : String(e);
       throw new AiError(`Could not reach the API: ${redactKey(why, key)}`, 'network');
     }
     if (!res.ok) {
-      const body = redactKey(await res.text().catch(() => ''), key).slice(0, 300);
+      const text = redactKey(await res.text().catch(() => ''), key).slice(0, 300);
       const kind =
         res.status === 401 || res.status === 403
           ? 'auth'
@@ -76,30 +185,66 @@ export class AnthropicClient implements AiClient {
           : kind === 'rate-limit'
             ? 'The API is busy or rate-limited; try again shortly'
             : `The API answered ${res.status}`;
-      throw new AiError(body ? `${lead} (${body})` : lead, kind);
+      throw new AiError(text ? `${lead} (${text})` : lead, kind);
     }
-    if (request.onText) return readStream(res, model, request.onText, key);
-    const data = (await res.json().catch(() => null)) as MessagesReply | null;
-    const blocks = Array.isArray(data?.content) ? (data.content as unknown[]) : null;
-    const input = data?.usage?.input_tokens;
-    const output = data?.usage?.output_tokens;
-    if (blocks === null || typeof input !== 'number' || typeof output !== 'number') {
-      throw new AiError('The API reply was not in the expected shape', 'bad-reply');
-    }
-    const text = blocks
-      .map((b) =>
-        typeof b === 'object' && b !== null && (b as { type?: unknown }).type === 'text'
-          ? String((b as { text?: unknown }).text ?? '')
-          : '',
-      )
-      .join('');
-    return {
+    return res;
+  }
+}
+
+interface ToolUse {
+  readonly type: 'tool_use';
+  readonly id: string;
+  readonly name: string;
+  readonly input: unknown;
+}
+
+const isToolUse = (b: unknown): b is ToolUse =>
+  typeof b === 'object' &&
+  b !== null &&
+  (b as { type?: unknown }).type === 'tool_use' &&
+  typeof (b as { id?: unknown }).id === 'string' &&
+  typeof (b as { name?: unknown }).name === 'string';
+
+/** MX.3: two rounds' usage added together (cache counts kept only when non-zero). */
+export function addUsage(a: AiUsage, b: AiUsage): AiUsage {
+  const write = (a.cacheWriteTokens ?? 0) + (b.cacheWriteTokens ?? 0);
+  const read = (a.cacheReadTokens ?? 0) + (b.cacheReadTokens ?? 0);
+  return {
+    inputTokens: a.inputTokens + b.inputTokens,
+    outputTokens: a.outputTokens + b.outputTokens,
+    ...(write > 0 ? { cacheWriteTokens: write } : {}),
+    ...(read > 0 ? { cacheReadTokens: read } : {}),
+  };
+}
+
+/** A whole (not streamed) Messages reply: the reply and its raw content blocks. */
+async function parseReply(
+  res: Response,
+  model: string,
+): Promise<{ reply: AiReply; blocks: unknown[] }> {
+  const data = (await res.json().catch(() => null)) as MessagesReply | null;
+  const blocks = Array.isArray(data?.content) ? (data.content as unknown[]) : null;
+  const input = data?.usage?.input_tokens;
+  const output = data?.usage?.output_tokens;
+  if (blocks === null || typeof input !== 'number' || typeof output !== 'number') {
+    throw new AiError('The API reply was not in the expected shape', 'bad-reply');
+  }
+  const text = blocks
+    .map((b) =>
+      typeof b === 'object' && b !== null && (b as { type?: unknown }).type === 'text'
+        ? String((b as { text?: unknown }).text ?? '')
+        : '',
+    )
+    .join('');
+  return {
+    blocks,
+    reply: {
       text,
       model: typeof data?.model === 'string' ? data.model : model,
-      usage: { inputTokens: input, outputTokens: output },
+      usage: { inputTokens: input, outputTokens: output, ...cacheUsage(data?.usage) },
       ...(typeof data?.stop_reason === 'string' ? { stopReason: data.stop_reason } : {}),
-    };
-  }
+    },
+  };
 }
 
 /**
@@ -121,10 +266,19 @@ export async function readStream(
   let output: number | null = null;
   let stopped = false;
   let stopReason: string | null = null;
+  let cache: { cacheWriteTokens?: number; cacheReadTokens?: number } = {};
   const handle = (data: string) => {
     let event: {
       type?: unknown;
-      message?: { model?: unknown; usage?: { input_tokens?: unknown; output_tokens?: unknown } };
+      message?: {
+        model?: unknown;
+        usage?: {
+          input_tokens?: unknown;
+          output_tokens?: unknown;
+          cache_creation_input_tokens?: unknown;
+          cache_read_input_tokens?: unknown;
+        };
+      };
       delta?: { type?: unknown; text?: unknown; stop_reason?: unknown };
       usage?: { output_tokens?: unknown; input_tokens?: unknown };
       error?: { message?: unknown };
@@ -137,6 +291,7 @@ export async function readStream(
     if (event.type === 'message_start') {
       if (typeof event.message?.model === 'string') model = event.message.model;
       const u = event.message?.usage;
+      cache = cacheUsage(u);
       if (typeof u?.input_tokens === 'number') input = u.input_tokens;
       if (typeof u?.output_tokens === 'number') output = u.output_tokens;
     } else if (event.type === 'content_block_delta') {
@@ -184,6 +339,7 @@ export async function readStream(
             text,
             model,
             usage: {
+              ...cache,
               inputTokens: input,
               outputTokens: Math.max(output ?? 0, Math.ceil(text.length / 4)),
             },
@@ -200,7 +356,7 @@ export async function readStream(
   return {
     text,
     model,
-    usage: { inputTokens: input, outputTokens: output },
+    usage: { inputTokens: input, outputTokens: output, ...cache },
     ...(stopReason !== null ? { stopReason } : {}),
   };
 }
