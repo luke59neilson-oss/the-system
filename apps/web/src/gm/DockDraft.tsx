@@ -46,6 +46,12 @@ export function DockDraft({
   const [unticked, setUnticked] = useState<ReadonlySet<string>>(new Set());
   const [done, setDone] = useState<Done | null>(null);
   const [note, setNote] = useState<string | null>(null);
+  // MX.5 review round 1 (D366): the answer belongs to the form and record it
+  // was asked about; if the GM has moved to another, it offers nothing there.
+  const where = (c: PageContext) =>
+    `${c.formId ?? ''}|${c.record?.kind ?? ''}|${c.record?.id ?? ''}`;
+  const [askedAbout] = useState(() => where(context));
+  const moved = where(context) !== askedAbout;
 
   const formId = context.formId ?? null;
   const put = (values: Record<string, string>, text: string) => {
@@ -61,6 +67,10 @@ export function DockDraft({
   };
   const undo = () => {
     if (!done) return;
+    if (moved || context.formId !== done.formId) {
+      setNote('Open that form again to undo');
+      return;
+    }
     const { values, skipped } = undoValues(done.wrote, done.before, fields);
     const ok = Object.keys(values).length === 0 || write(done.formId, values);
     setDone(null);
@@ -82,7 +92,19 @@ export function DockDraft({
         <button type="button" onClick={undo}>
           {Object.keys(done.wrote).length > 1 ? 'Undo all' : 'Undo'}
         </button>
+        {note && (
+          <p className="err" role="alert">
+            {note}
+          </p>
+        )}
       </div>
+    );
+  }
+  if (moved) {
+    return (
+      <p className="muted" data-testid="claude-dock-draft-moved">
+        This answer was for another form or record: open it again to use it.
+      </p>
     );
   }
   if (proposal.kind === 'none') {
