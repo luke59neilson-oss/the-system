@@ -10,12 +10,14 @@ import type { TranscriptLine } from '../speech/transcript';
 
 /** Sizes for the dock's context (D352). Not game rules, so not in the rules config. */
 export interface DockContextSettings {
-  /** Above this many characters the whole campaign is not sent; the index is (about 100k tokens). */
+  /** Above this many characters the whole campaign is not sent; the index is (compact JSON runs ~3 characters a token, so about 100k tokens; D360). */
   readonly fullBudgetChars: number;
   /** Longest one-line summary per record in the index. */
   readonly indexLineChars: number;
   /** Most records one lookup returns. */
   readonly lookupMax: number;
+  /** Most characters one tool result carries; longer ones are cut with a note (D360). */
+  readonly lookupMaxChars: number;
   /** Most transcript lines one search returns. */
   readonly searchMaxHits: number;
   /** Most transcript characters one search returns. */
@@ -25,9 +27,10 @@ export interface DockContextSettings {
 }
 
 export const DOCK_CONTEXT_SETTINGS: DockContextSettings = {
-  fullBudgetChars: 400_000,
+  fullBudgetChars: 300_000,
   indexLineChars: 160,
   lookupMax: 5,
+  lookupMaxChars: 24_000,
   searchMaxHits: 20,
   searchMaxChars: 8_000,
   changeHistoryMax: 300,
@@ -213,11 +216,7 @@ export function buildCampaignContext(
   const lead = `${voiceBlock(options.voice ?? '')}Campaign "${state.name}": everything the GM can see.\n`;
   const full = `${lead}${entries.map((e) => `## ${e.kind}: ${e.name} [${e.id}]\n${e.full}`).join('\n')}`;
   if (full.length <= settings.fullBudgetChars) return { mode: 'full', text: full, entries };
-  const open = options.open
-    ? (entries.find(
-        (e) => e.id === options.open!.id && (!options.open!.kind || e.kind === options.open!.kind),
-      ) ?? entries.find((e) => e.id === options.open!.id))
-    : undefined;
+  const open = options.open ? findOpen(entries, options.open) : undefined;
   const text =
     `${lead}The campaign is too big to send whole. Below is one line per record; ` +
     'use the lookup_record tool for any record in full, and search_transcript for what was said at the table.\n' +
@@ -226,6 +225,34 @@ export function buildCampaignContext(
       ? `\n\nThe record the GM has open, in full:\n## ${open.kind}: ${open.name} [${open.id}]\n${open.full}`
       : '');
   return { mode: 'index', text, entries };
+}
+
+/** The page's kind names that differ from the context's (MX.2 calls people-like bestiary entries NPCs). */
+const PAGE_KIND_ALIASES: Readonly<Record<string, string>> = { npc: 'bestiary entry' };
+
+/**
+ * The record the GM has open (D360): the same kind and id. Ids repeat across
+ * libraries (a class and a skill both called `ranger`), so an id alone is used
+ * only when no record of that kind matches and the id is unique.
+ */
+export function findOpen(
+  entries: readonly ContextEntry[],
+  open: { readonly kind?: string; readonly id: string },
+): ContextEntry | undefined {
+  const byId = entries.filter((e) => e.id === open.id);
+  if (open.kind !== undefined) {
+    const k = open.kind.trim().toLowerCase();
+    const want = PAGE_KIND_ALIASES[k] ?? k;
+    const hit = byId.find((e) => e.kind.toLowerCase() === want);
+    if (hit) return hit;
+  }
+  return byId.length === 1 ? byId[0] : undefined;
+}
+
+/** Cuts a tool result to `max` characters with a note saying so (D360). */
+export function capToolText(text: string, max = DOCK_CONTEXT_SETTINGS.lookupMaxChars): string {
+  if (text.length <= max) return text;
+  return `${text.slice(0, max)}\n[Cut at ${max} characters: ask for one record by its id to see the rest.]`;
 }
 
 /** The lookup tool: records whose id or name matches, whole (exact matches first). */

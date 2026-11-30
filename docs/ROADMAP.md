@@ -1688,7 +1688,7 @@ DESIGN §11a. After MW.
   unsaved edits, an NPC, an item, a quest, a bestiary entry and the
   Evolutions builder; e2e: change an unsaved class field and the fake
   model's recorded request carries it.
-- [ ] **MX.3 Campaign context.** The GM-visible campaign context (DESIGN
+- [x] **MX.3 Campaign context.** The GM-visible campaign context (DESIGN
   §11a list) with private journals excluded by construction; the Voice and
   style note (Library & settings, with "Draft from the campaign"); prompt
   caching on the context block; above a size budget, the compact index
