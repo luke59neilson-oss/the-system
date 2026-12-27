@@ -2,8 +2,9 @@
 
 Every roadmap box is checked and none is provisional, except M9.4 (optional
 GitHub sync), which Luke deferred until he asks (D207, D345). Last updated
-2026-11-30, after MX.A (the Claude dock). Scheduled runs stop while this file exists; to queue
-more work, add items to `docs/ROADMAP.md` and delete this file.
+2026-11-30, after MX.A (the Claude dock). The scheduled task is paused while this file
+exists; to queue more work, add items to `docs/ROADMAP.md`, delete this file and
+turn the task back on (LOOP.md §11).
 
 ## What was built
 

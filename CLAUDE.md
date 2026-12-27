@@ -11,3 +11,5 @@ status screens in the browser, a GM console in a double-click desktop app.
 - Engine code is pure and deterministic (injectable clock and RNG).
 - Players' browsers must never receive GM-only data.
 - Keep `main` green: `npm run check` before every push.
+- **Scheduled runs pause after 3 idle runs** (LOOP.md "Pause when idle"). If
+  you add work in a chat with Luke, turn the scheduled task "The System: autonomous build" back on.

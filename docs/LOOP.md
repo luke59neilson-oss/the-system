@@ -36,7 +36,8 @@ Luke is not watching. Never stop to ask him a question.
 
 ## 2. Lock (use `date -u` for every time)
 
-1. If `docs/DONE.md` exists, reply "Build complete" and stop.
+1. If `docs/DONE.md` exists, pause this scheduled task (§11), reply "Build
+   complete" and stop.
 2. If `docs/LOCK.json` exists and `started` is less than **90 minutes** ago,
    reply "Another run is active" and stop.
 3. Otherwise write `docs/LOCK.json` `{ "started": "<UTC ISO>", "run": "<random id>" }`,
@@ -297,6 +298,29 @@ Lens briefs, the model rotation and the sweep log are in `docs/QUALITY.md`.
 6. Every QF fix gets its own §6 review like any item.
 7. The rotation is part of this protocol. Dropping a lens or a model, adding
    reviewers, or changing how often sweeps run is Tier 2 (§9.4).
+
+## 11. Pause when idle (Luke's rule, 2026-12-27)
+
+An **idle run** finishes no item, review or fix, resumes no `wip/*`, applies no
+answer from Luke, and finds no new problem. A run that stops at the lock
+because another run is active counts neither way.
+
+1. Keep the count in the PROGRESS.md header: `Idle streak: N of 3`. An idle
+   run adds 1; any other run sets it back to 0.
+2. **At 3, pause this scheduled task:** find "The System: autonomous build" with `list_triggers`,
+   then `update_trigger` with `enabled: false`. Change no other task and no
+   other setting. Write "PAUSED (idle)" with the date in the Status line,
+   what would give the build work again, and any item waiting on a calendar
+   date with that date. Release the lock as usual, and lead your final
+   message with the pause.
+3. If `docs/DONE.md` exists, pause straight away: finished builds do not count
+   to 3.
+4. If the pause call fails or is denied, say so in the final message; never
+   work around it.
+5. **Turning it back on:** a paused task cannot notice new work. Any chat
+   session with Luke that adds work (a roadmap item, an answer, an un-deferred
+   item, a bug) sets the streak to 0, deletes `docs/DONE.md` if it exists, and
+   turns the task back on with `update_trigger` `enabled: true`.
 
 ## Hard rules
 

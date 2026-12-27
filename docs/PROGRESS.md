@@ -3,6 +3,7 @@
 **Status:** build complete: MX (Claude dock) finished, MX.A checked 2026-11-30; `docs/DONE.md` written. Preview ready: Actions → Release → Run workflow (MX).
 **Next item:** none (M9.4 deferred until Luke asks); add roadmap items and delete `docs/DONE.md` to resume.
 **Blockers:** none
+**Idle streak:** build complete; scheduled task PAUSED 2026-12-27 (LOOP §11)
 
 ## Run log
 
